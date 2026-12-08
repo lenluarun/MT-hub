@@ -1,0 +1,40 @@
+# dev use
+
+A Lenlu Groups digital product developed by Arunesh. The hub includes 17 browser utilities for developer workflows, media conversion, document processing and productivity.
+
+## Run locally
+
+Use Node.js 22 or newer, npm and Python 3.
+
+~~~sh
+npm ci
+npm run build
+npm start
+~~~
+
+Open http://localhost:3000. The committed dist directory can also be served directly. The build generates individual /tools/ routes for static hosts.
+
+## Processing
+
+Media, vaults, spreadsheets and contracts are processed in the browser. Model comparison sends prompts to the endpoints entered by the user. Webhook replay sends an explicit POST to a local destination. Those services must permit the browser origin through CORS. Bookmarks, lecture notes and applications use browser local storage. Clearing site data removes those records.
+
+Test OCR and spreadsheet exports against the original records before using them in a filing. The contract scanner highlights matching text for review. The silence trimmer exports an audio editing timeline for recordings the browser can decode.
+
+## Browser checks
+
+The original Chromium checks exercise the first 15 consoles, including a vault round trip, OCR export, transparent image creation, a GLB mesh and an audio timeline. The HTTP tests use fixture responses. The layout checks cover widths from 320 to 1200 pixels.
+
+~~~sh
+python3 -m pip install playwright Pillow
+python3 -m playwright install chromium
+python3 tests/browser.py
+python3 tests/studios.py
+~~~
+
+To use a system Chromium installation, set CHROMIUM_BIN to its executable path. The receipt image fixture uses the DejaVu Sans font.
+
+## Receipt and design workspaces
+
+The Receipt & Bill Generator saves its draft locally and supports receipt, invoice and estimate layouts. It exports PDF, PNG, JPEG, CSV, XLSX, printable HTML and editable JSON.
+
+Photo & Design Studio supports photo layers, crop and tone adjustments, shapes, freehand strokes, type, templates and undo/redo. Export PNG, JPEG, WebP, SVG, PDF, TIFF, BMP, layered PSD or an editable JSON project. PSD uses a raster layer for each design object. Reopen JSON to continue editing text and adjustments in dev use.

@@ -1,0 +1,28 @@
+{
+  "name": "dev-use",
+  "version": "1.0.0",
+  "description": "A Lenlu Groups digital product for developer, media, document and research workflows.",
+  "scripts": {
+    "build": "node scripts/build.mjs",
+    "start": "python3 -m http.server 3000 --directory dist"
+  },
+  "keywords": [],
+  "author": "Arunesh",
+  "license": "ISC",
+  "type": "commonjs",
+  "dependencies": {
+    "ag-psd": "^34.2.4",
+    "ajv": "^8.20.0",
+    "esbuild": "^0.28.2",
+    "fabric": "^6.9.1",
+    "html2canvas": "^1.4.1",
+    "jspdf": "^4.2.1",
+    "jszip": "^3.10.2",
+    "papaparse": "^5.7.1",
+    "pdfjs-dist": "^4.10.38",
+    "qrcode": "^1.5.4",
+    "tesseract.js": "^7.0.0",
+    "three": "^0.187.0",
+    "xlsx": "^0.18.5"
+  }
+}

@@ -1,0 +1,112 @@
+"""Exercise both editors through their published routes and read their export files."""
+import io
+import json
+import mimetypes
+import os
+import tempfile
+from pathlib import Path
+from urllib.parse import urlparse
+from zipfile import ZipFile
+
+from PIL import Image
+from playwright.sync_api import sync_playwright, expect
+
+root = Path(__file__).resolve().parents[1] / "dist"
+
+def serve(route):
+    path = root / urlparse(route.request.url).path.lstrip("/")
+    if path.is_dir():
+        path = path / "index.html"
+    if path.is_file():
+        route.fulfill(path=path, content_type=mimetypes.guess_type(path)[0] or "application/octet-stream")
+    else:
+        route.fulfill(status=404, body="missing")
+
+with tempfile.TemporaryDirectory() as tmp, sync_playwright() as pw:
+    tmp = Path(tmp)
+    logo = tmp / "business.png"
+    Image.new("RGB", (128, 96), "#156766").save(logo)
+    browser = pw.chromium.launch(executable_path=os.getenv("CHROMIUM_BIN"), args=["--no-sandbox","--use-angle=swiftshader","--enable-unsafe-swiftshader"])
+    context = browser.new_context(viewport={"width": 390, "height": 844}, accept_downloads=True)
+    context.route("**/*", serve)
+    page = context.new_page()
+    errors = []
+    page.on("pageerror", lambda error: errors.append(str(error)))
+    page.set_default_timeout(12000)
+
+    def export(format_label, button, fmt):
+        page.get_by_label(format_label).select_option(fmt)
+        try:
+            with page.expect_download(timeout=20000) as download:
+                page.get_by_role("button", name=button, exact=True).click()
+        except Exception:
+            print("Export status:", page.locator(".notice").inner_text(), flush=True)
+            raise
+        path = tmp / download.value.suggested_filename
+        download.value.save_as(path)
+        assert path.stat().st_size > 50
+        print(button, fmt, path.stat().st_size, flush=True)
+        return path
+
+    page.goto("https://dev-use.test/tools/receipt-builder/")
+    page.get_by_label("Business name").fill("Arunesh Studio")
+    page.get_by_label("Business logo").set_input_files(logo)
+    page.get_by_label("Description", exact=True).fill("Design work")
+    page.get_by_label("Quantity").fill("2")
+    page.get_by_label("Unit price").fill("100")
+    page.get_by_label("Tax rate (%)").fill("18")
+    page.get_by_role("button",name="Add line item").click()
+    page.get_by_label("Description",exact=True).nth(1).fill("Print")
+    page.get_by_label("Unit price").nth(1).fill("10")
+    page.get_by_text("Taxes, payments & notes",exact=True).click()
+    page.get_by_label("After-tax discount").fill("6")
+    page.get_by_label("Amount received").fill("200")
+    assert "240.00" in page.locator(".grand").inner_text()
+    assert "40.00" in page.locator(".totals").inner_text()
+    for fmt in ["PDF","PNG","JPEG","CSV","Excel (.xlsx)","HTML","Editable JSON"]:
+        path = export("Receipt export format","Export",fmt)
+        if fmt=="PDF": assert path.read_bytes().startswith(b"%PDF")
+        if fmt in ["PNG","JPEG"]: assert Image.open(path).width>=760
+        if fmt=="Excel (.xlsx)": assert "xl/workbook.xml" in ZipFile(path).namelist()
+        if fmt in ["CSV","HTML"]: assert "Arunesh Studio" in path.read_text()
+    page.reload()
+    assert page.get_by_label("Business name").input_value()=="Arunesh Studio"
+    page.get_by_label("Business name").fill("Other")
+    page.locator("[data-load]").set_input_files(path)
+    assert page.get_by_label("Business name").input_value()=="Arunesh Studio"
+    page.goto("https://dev-use.test/tools/photo-studio/")
+    page.get_by_label("Width (px)").fill("320")
+    page.get_by_label("Height (px)").fill("240")
+    page.get_by_role("button",name="Resize canvas").click()
+    page.get_by_role("button",name="Add template layers").click()
+    page.get_by_role("button",name="Add text",exact=True).click()
+    page.get_by_label("Text content").fill("Arunesh")
+    page.get_by_label("Text content").press("Tab")
+    page.locator("#images").set_input_files(logo)
+    page.get_by_label("Crop width").fill("100")
+    page.get_by_role("button",name="Apply crop").click()
+    originals=page.locator(".layerlist li").count()
+    page.get_by_role("button",name="Duplicate",exact=True).click()
+    expect(page.locator(".layerlist li")).to_have_count(originals+1)
+    count=page.locator(".layerlist li").count()
+    page.get_by_role("button",name="Undo",exact=True).click()
+    expect(page.locator(".layerlist li")).to_have_count(count-1)
+    page.get_by_role("button",name="Redo",exact=True).click()
+    expect(page.locator(".layerlist li")).to_have_count(count)
+    for fmt in ["PNG","JPEG","WebP","SVG","PDF","TIFF","BMP","Layered PSD","Editable JSON"]:
+        path = export("Design export format","Export design",fmt)
+        if fmt in ["PNG","JPEG","WebP","TIFF","BMP","Layered PSD"]:
+            with Image.open(path) as image:
+                assert image.size==(320,240)
+                if fmt=="Layered PSD": assert image.n_frames>=count
+        if fmt=="SVG": assert "<svg" in path.read_text()
+        if fmt=="PDF": assert path.read_bytes().startswith(b"%PDF")
+    page.reload()
+    page.locator("#project").set_input_files(path)
+    page.get_by_text("Project opened.",exact=True).wait_for()
+    expect(page.locator(".layerlist li")).to_have_count(count)
+    for width in [320,390,768,1200]:
+        page.set_viewport_size({"width":width,"height":800})
+        assert page.locator("dialog").evaluate("e=>e.scrollWidth<=e.clientWidth+1"),width
+    assert not errors,errors
+    print("Editor workflows and exports passed.",flush=True)

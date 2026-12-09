@@ -98,7 +98,7 @@ export async function mount(host){
     for(const detail of props.querySelectorAll('details'))detail.open=expanded.has(detail.querySelector('summary').textContent);
   }
   async function restore(project){
-    if(project.version!==1||!Number.isInteger(project.width)||!Number.isInteger(project.height)||project.width<16||project.width>4096||project.height<16||project.height>4096||!Array.isArray(project.canvas?.objects))throw Error('Choose a valid dev use design project.');
+    if(project.version!==1||!Number.isInteger(project.width)||!Number.isInteger(project.height)||project.width<16||project.width>4096||project.height<16||project.height>4096||!Array.isArray(project.canvas?.objects))throw Error('Choose a valid MT HUB design project.');
     for(const obj of project.canvas.objects){
       if(!['Textbox','Rect','Ellipse','Triangle','Image','Path','Polygon'].includes(obj.type))throw Error('This project contains an unsupported layer.');
       if(obj.type==='Image'&&!/^data:image\/(png|jpeg|webp|gif|bmp|avif);base64,/i.test(obj.src))throw Error('Project photos must be embedded image files.');
@@ -176,7 +176,7 @@ export async function mount(host){
       record();notice.textContent='Imported '+design.objects.length+' editable layers.'+(design.issues.length?' Simplified: '+design.issues.join('; ')+'.':'');
     }catch(err){notice.textContent=err.message}finally{input.disabled=false;input.value=''}
   };
-  const formats={'PNG':'Lossless raster with transparency.','JPEG':'Compressed image with a white background.','WebP':'Compressed image with transparency.','SVG':'Vector shapes and type with embedded photos.','PDF':'Single-page document at canvas dimensions.','TIFF':'Uncompressed RGBA for print workflows.','BMP':'Uncompressed 24-bit bitmap with a white background.','Layered PSD':'Editable type, nested folders, layer masks and Photoshop layer styles.','Editable JSON':'Reopen the canvas, editable text, photos, and shapes in dev use.'};
+  const formats={'PNG':'Lossless raster with transparency.','JPEG':'Compressed image with a white background.','WebP':'Compressed image with transparency.','SVG':'Vector shapes and type with embedded photos.','PDF':'Single-page document at canvas dimensions.','TIFF':'Uncompressed RGBA for print workflows.','BMP':'Uncompressed 24-bit bitmap with a white background.','Layered PSD':'Editable type, nested folders, layer masks and Photoshop layer styles.','Editable JSON':'Reopen the canvas, editable text, photos, and shapes in MT HUB.'};
   for(const name of Object.keys(formats))q('#format').append(el('option',{},name));
   q('#savePSD').onclick=()=>{q('#format').value='Layered PSD';q('#format').onchange();a('export').click()};
   q('#format').onchange=()=>{q('.noteformat').textContent=formats[q('#format').value];q('#qualitywrap').hidden=!['JPEG','WebP'].includes(q('#format').value)};q('#format').onchange();

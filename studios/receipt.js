@@ -15,7 +15,7 @@ function totals(m){
 }
 function decode(raw){
   const source=JSON.parse(raw),m=initial();
-  if(source.version!==1||!Array.isArray(source.document?.items)||!source.document.items.length)throw Error('Choose a dev use receipt project.');
+  if(source.version!==1||!Array.isArray(source.document?.items)||!source.document.items.length)throw Error('Choose a MT HUB receipt project.');
   const input=source.document;
   for(const [k,v] of Object.entries(m)){
     if(k==='items')continue;

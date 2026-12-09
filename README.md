@@ -1,6 +1,6 @@
-# dev use
+# MT HUB
 
-A Lenlu Groups digital product developed by Arunesh. The hub includes 17 browser utilities for developer workflows, media conversion, document processing and productivity.
+A LENLU GROUPS digital product developed by Arunesh. The hub includes 17 browser utilities for developer workflows, media conversion, document processing and productivity.
 
 ## Run locally
 
@@ -37,7 +37,7 @@ To use a system Chromium installation, set CHROMIUM_BIN to its executable path. 
 
 The Receipt & Bill Generator saves its draft locally and supports receipt, invoice and estimate layouts. It exports PDF, PNG, JPEG, CSV, XLSX, printable HTML and editable JSON.
 
-Photo & Design Studio supports photo layers, crop and tone adjustments, shapes, freehand strokes, type, templates and undo/redo. Export PNG, JPEG, WebP, SVG, PDF, TIFF, BMP, layered PSD or an editable JSON project. PSD writes editable Photoshop type layers, nested folders, layer masks and supported layer styles. Reopen JSON to continue editing text and adjustments in dev use.
+Photo & Design Studio supports photo layers, crop and tone adjustments, shapes, freehand strokes, type, templates and undo/redo. Export PNG, JPEG, WebP, SVG, PDF, TIFF, BMP, layered PSD or an editable JSON project. PSD writes editable Photoshop type layers, nested folders, layer masks and supported layer styles. Reopen JSON to continue editing text and adjustments in MT HUB.
 
 ## Full-page tools and photo editing
 

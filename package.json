@@ -1,7 +1,7 @@
 {
-  "name": "dev-use",
+  "name": "mt-hub",
   "version": "1.0.0",
-  "description": "A Lenlu Groups digital product for developer, media, document and research workflows.",
+  "description": "A LENLU GROUPS digital product for developer, media, document and research workflows.",
   "scripts": {
     "build": "node scripts/build.mjs",
     "start": "python3 -m http.server 3000 --directory dist"

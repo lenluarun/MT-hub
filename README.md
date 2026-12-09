@@ -1,7 +1,5 @@
 # MT HUB
 
-<p align="center"><img src="dist/brand/lenlu-groups.svg" width="92" height="106" alt="Lenlu Groups"></p>
-
 A LENLU GROUPS digital product developed by Arunesh. The hub includes 17 browser utilities for developer workflows, media conversion, document processing and productivity.
 
 ## Run locally
@@ -52,3 +50,7 @@ Open PSD imports individual layers from standard PSD files up to 4096 pixels per
 ## Cloudflare Pages
 
 Connect this repository to a Pages project with production branch `main`, root directory at the repository root, build command `npm run build`, and output directory `dist`. Use Node.js 22. The checked-in Wrangler configuration declares the static Pages output directory. Direct tool URLs resolve to generated HTML pages.
+
+---
+
+<p><img src="dist/brand/lenlu-groups.svg" width="25" height="29" alt="" valign="middle"> <a href="https://lenlu-groups-digital-products.lenlu-arun-9783.chatgpt.site/projects/mt-hub/">A digital product by Lenlu Groups</a></p>

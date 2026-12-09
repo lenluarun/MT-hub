@@ -1,5 +1,6 @@
-import {Canvas,Textbox,Rect,Ellipse,Triangle,FabricImage,FabricObject,PencilBrush,filters} from 'fabric';
+import {Canvas,Textbox,Rect,Ellipse,Triangle,FabricImage,FabricObject,PencilBrush,Polygon} from 'fabric';
 import {el,picture,save,safeName} from './common.js';
+import {inspector,refreshPixels} from './adjust.js';
 import {encode} from './formats.js';
 
 const sizes={'Square post':[1080,1080],'Story / reel':[1080,1920],'Video thumbnail':[1280,720],'Landscape post':[1200,630],'A4 portrait':[2480,3508]};
@@ -13,19 +14,24 @@ export async function mount(host){
     <details open><summary>Canvas & templates</summary>
     <label>Design name<input id="designName" value="Untitled design"></label>
     <label>Canvas preset<select id="preset"></select></label><div class="pair">${number('Width (px)','dw',16,4096,1080)}${number('Height (px)','dh',16,4096,1080)}</div>
-    <div class="row"><button data-a="resize">Resize canvas</button><label class="filebutton">Open project<input id="project" type="file" accept=".json"></label></div>
+    <div class="row"><button data-a="resize">Resize canvas</button><label class="filebutton">Open project<input id="project" type="file" accept=".json"></label><label class="filebutton">Open PSD<input id="psdFile" type="file" accept=".psd"></label></div><p class="hint">PSD import opens the embedded raster composite as a photo layer. JSON preserves editable dev use layers.</p>
     <label>Template<select id="template"><option>Editorial cover</option><option>Event poster</option><option>Sale announcement</option></select></label><button data-a="template">Add template layers</button>
     <div class="pair"><label>Background<input id="bg" type="color" value="#ffffff"></label><label><input id="transparent" type="checkbox"> Transparent</label></div></details>
-    <details open><summary>Add content</summary><div class="row"><label class="filebutton">Import photos<input id="images" type="file" accept="image/png,image/jpeg,image/webp,image/avif,image/gif,image/bmp" multiple></label><button data-a="text">Add text</button><button data-a="rect">Rectangle</button><button data-a="circle">Ellipse</button><button data-a="triangle">Triangle</button></div>
+    <details open><summary>Add content</summary><div class="row"><label class="filebutton">Import photos<input id="images" type="file" accept="image/png,image/jpeg,image/webp,image/avif,image/gif,image/bmp" multiple></label><button data-a="text">Add text</button><button data-a="rect">Rectangle</button><button data-a="circle">Ellipse</button><button data-a="triangle">Triangle</button><button data-a="star">Star</button><button data-a="hexagon">Hexagon</button><button data-a="arrow">Arrow</button></div>
     <label>Brush color<input id="brushColor" type="color" value="#172323"></label>${number('Brush width','brushWidth',1,160,12)}<button data-a="draw" aria-pressed="false">Draw with brush</button></details>
     <details open><summary>Selected layer</summary><div id="properties"></div></details>
     <details open><summary>Layers</summary><p class="hint">Front to back. Select a layer here or on the canvas.</p><ul class="layerlist"></ul></details><button class="previewjump" data-jump="stage">View canvas & export</button></div>
-  <div class="stage"><button class="previewjump" data-jump="controls">Edit layers & canvas</button><div class="row toolbar"><button data-a="undo">Undo</button><button data-a="redo">Redo</button><button data-a="duplicate">Duplicate</button><button data-a="delete">Delete layer</button></div>
+  <div class="stage"><button class="previewjump" data-jump="controls">Edit layers & canvas</button><div class="row toolbar"><button data-a="undo">Undo</button><button data-a="redo">Redo</button><button data-a="duplicate">Duplicate</button><button data-a="delete">Delete layer</button><button data-a="flatten">Flatten canvas</button><label>Zoom <select id="viewZoom"><option value="1">Fit</option><option value="0.5">50% of fit</option><option value="1.5">150% of fit</option><option value="2">200% of fit</option><option value="3">300% of fit</option></select></label><button data-a="grid" aria-pressed="false">Grid</button><button data-a="snap" aria-pressed="false">Snap to grid</button></div>
   <div class="designstage"><canvas aria-label="Design canvas"></canvas></div><div class="actionbar"><select aria-label="Design export format" id="format"></select><button class="primary" data-a="export">Export design</button></div>
   <label id="qualitywrap" hidden>Image quality <input id="quality" type="range" min="10" max="100" value="94"></label><div class="noteformat"></div><div class="notice" role="status"></div></div></div>`;
   const q=s=>host.querySelector(s),a=k=>q('[data-a="'+k+'"]'),notice=q('.notice'),props=q('#properties');
-  let width=1080,height=1080,busy=false,disposed=false;
-  FabricObject.customProperties=[...new Set([...(FabricObject.customProperties||[]),'layerName','adjustments'])];
+  const right=el('aside',{class:'inspector','aria-label':'Layer inspector'});
+  const selected=props.closest('details'),layers=q('.layerlist').closest('details');
+  right.append(layers,selected);q('.studiolayout').append(right);
+  let width=1080,height=1080,busy=false,disposed=false,zoom=1;
+  const expanded=new Set();
+  props.addEventListener('toggle',event=>{const detail=event.target;if(detail.tagName==='DETAILS'&&detail.isConnected){const key=detail.querySelector('summary')?.textContent;if(detail.open)expanded.add(key);else expanded.delete(key)}},true);
+  FabricObject.customProperties=[...new Set([...(FabricObject.customProperties||[]),'layerName','adjustments','lockMovementX','lockMovementY','lockScalingX','lockScalingY','lockRotation','hasControls'])];
   const c=new Canvas(q('canvas'),{width,height,backgroundColor:'#ffffff',preserveObjectStacking:true,enableRetinaScaling:false,selection:false});
   c.freeDrawingBrush=new PencilBrush(c);c.freeDrawingBrush.color=q('#brushColor').value;c.freeDrawingBrush.width=12;
   const active=()=>c.getActiveObject(),snap=()=>({version:1,width,height,name:q('#designName').value,canvas:c.toJSON()});
@@ -34,9 +40,9 @@ export async function mount(host){
   function fit(){
     const outer=q('.designstage');if(!outer||disposed)return;
     const available=Math.max(70,outer.clientWidth-24),high=Math.min(innerHeight*(innerWidth<=720?.43:.57),650);
-    const scale=Math.min(available/width,high/height);
+    const scale=zoom*Math.min(available/width,high/height);
     c.setDimensions({width:Math.max(1,Math.floor(width*scale))+'px',height:Math.max(1,Math.floor(height*scale))+'px'},{cssOnly:true});
-    c.calcOffset();
+    outer.style.setProperty('--grid-px',String(scale*20)+'px');c.calcOffset();
   }
   function size(w,h){width=fitSize(w);height=fitSize(h);q('#dw').value=width;q('#dh').value=height;c.setDimensions({width,height});fit()}
   function add(obj,name){obj.layerName=name||obj.layerName||obj.type;c.add(obj);c.setActiveObject(obj);c.requestRenderAll()}
@@ -62,7 +68,7 @@ export async function mount(host){
       control('Font size','number',Math.round(obj.fontSize),v=>obj.set('fontSize',Math.max(4,v)),{min:4,max:1000});
       control('Text alignment','select',obj.textAlign,v=>obj.set('textAlign',v),{choices:['left','center','right','justify']});
     }
-    if(!(obj instanceof FabricImage)&&obj.type!=='path')control('Fill color','color',obj.fill||'#000000',v=>obj.set('fill',v));
+    if(!(obj instanceof FabricImage)&&obj.type!=='path')control('Fill color','color',typeof obj.fill==='string'?obj.fill:'#000000',v=>obj.set('fill',v));
     control('Rotation (degrees)','number',Math.round(obj.angle),v=>obj.rotate(v));
     control('Opacity (%)','range',Math.round(obj.opacity*100),v=>obj.set('opacity',v/100),{min:0,max:100});
     const buttons=el('div',{class:'row'});props.append(buttons);
@@ -73,10 +79,10 @@ export async function mount(host){
     if(obj instanceof FabricImage){
       for(const prop of ['Brightness','Contrast','Saturation','Blur']){
         const key=prop.toLowerCase();control(prop,'range',obj.adjustments?.[key]||0,v=>{
-          obj.adjustments={...obj.adjustments,[key]:v};obj.filters=['Brightness','Contrast','Saturation','Blur'].map(n=>{const k=n.toLowerCase();return new filters[n]({[k]:(obj.adjustments[k]||0)/100})});obj.applyFilters();
+          obj.adjustments={...obj.adjustments,[key]:v};refreshPixels(obj);
         },{min:prop==='Blur'?0:-100,max:100});
       }
-      const original=obj.getElement(),group=el('div',{class:'pair'}),inputs={};
+      const original=obj._originalElement,group=el('div',{class:'pair'}),inputs={};
       for(const [key,val] of Object.entries({Left:obj.cropX,Top:obj.cropY,Width:obj.width,Height:obj.height})){
         const label=el('label',{},'Crop '+key.toLowerCase()),i=el('input',{type:'number',min:key==='Left'||key==='Top'?0:1,'aria-label':'Crop '+key.toLowerCase()});i.value=Math.round(val);inputs[key]=i;label.append(i);group.append(label);
       }props.append(group);const crop=el('button',{},'Apply crop');props.append(crop);crop.onclick=()=>{
@@ -84,16 +90,32 @@ export async function mount(host){
         obj.set({cropX:x,cropY:y,width:Math.min(w-x,Math.max(1,+inputs.Width.value)),height:Math.min(h-y,Math.max(1,+inputs.Height.value))});obj.setCoords();c.requestRenderAll();record();
       };
     }
+    inspector(props,obj,c,()=>{obj.setCoords();c.requestRenderAll();record()});
+    for(const detail of props.querySelectorAll('details'))detail.open=expanded.has(detail.querySelector('summary').textContent);
   }
   async function restore(project){
     if(project.version!==1||!Number.isInteger(project.width)||!Number.isInteger(project.height)||project.width<16||project.width>4096||project.height<16||project.height>4096||!Array.isArray(project.canvas?.objects))throw Error('Choose a valid dev use design project.');
     for(const obj of project.canvas.objects){
-      if(!['Textbox','Rect','Ellipse','Triangle','Image','Path'].includes(obj.type))throw Error('This project contains an unsupported layer.');
+      if(!['Textbox','Rect','Ellipse','Triangle','Image','Path','Polygon'].includes(obj.type))throw Error('This project contains an unsupported layer.');
       if(obj.type==='Image'&&!/^data:image\/(png|jpeg|webp|gif|bmp|avif);base64,/i.test(obj.src))throw Error('Project photos must be embedded image files.');
     }
     busy=true;try{c.discardActiveObject();await c.loadFromJSON(project.canvas);size(project.width,project.height);q('#designName').value=String(project.name||'Untitled design');q('#transparent').checked=!c.backgroundColor;if(/^#[a-f0-9]{6}$/i.test(c.backgroundColor))q('#bg').value=c.backgroundColor;toggleDraw(false);c.requestRenderAll()}finally{busy=false;sync()}
   }
+  function polygon(name,relative){
+    const size=extents()*.34;add(new Polygon(relative.map(([x,y])=>({x:x*size,y:y*size})),{left:width*.25,top:height*.22,fill:'#4b8e86'}),name);record();
+  }
+  function radial(n,inner){return Array.from({length:n},(_,i)=>{const a=-Math.PI/2+2*Math.PI*i/n,r=i%2?inner:.5;return [.5+r*Math.cos(a),.5+r*Math.sin(a)]})}
+  let snapGrid=false;
   const commands={
+    star(){polygon('Star',radial(10,.22))},hexagon(){polygon('Hexagon',radial(6,.5))},arrow(){polygon('Arrow',[[0,.35],[.6,.35],[.6,.08],[1,.5],[.6,.92],[.6,.65],[0,.65]])},
+    grid(){a('grid').setAttribute('aria-pressed',q('.designstage').classList.toggle('grid-on'))},
+    snap(){snapGrid=!snapGrid;a('snap').setAttribute('aria-pressed',snapGrid)},
+    async flatten(){
+      if(!c.getObjects().length)return;
+      c.discardActiveObject();c.renderAll();
+      const image=await FabricImage.fromURL(c.toDataURL({format:'png'}));
+      c.clear();c.backgroundColor='';q('#transparent').checked=true;add(image,'Flattened artwork');record();
+    },
     resize(){size(q('#dw').value,q('#dh').value);record()},
     text(){toggleDraw(false);add(textLayer('Your text',width*.12,height*.15,width*.68,extents()*.09,'#172323'));record()},
     rect(){add(new Rect({left:width*.15,top:height*.18,width:width*.38,height:height*.22,fill:'#e9bd28'}),'Rectangle');record()},
@@ -135,11 +157,37 @@ export async function mount(host){
   const stage=q('.designstage');stage.addEventListener('dragover',e=>e.preventDefault());stage.addEventListener('drop',e=>{e.preventDefault();addImages(e.dataTransfer.files)});
   for(const btn of host.querySelectorAll('[data-jump]'))btn.onclick=()=>q('.'+btn.dataset.jump).scrollIntoView({block:'center'});
   q('#project').onchange=async e=>{try{if(!e.target.files[0])return;await restore(JSON.parse(await e.target.files[0].text()));record();notice.textContent='Project opened.'}catch(err){notice.textContent=err.message}finally{e.target.value=''}};
+  q('#psdFile').onchange=async e=>{
+    const file=e.target.files[0];if(!file)return;
+    try{
+      const data=await file.arrayBuffer(),view=new DataView(data);
+      if(data.byteLength<26||view.getUint32(0)!==0x38425053||view.getUint16(4)!==1)throw Error('Choose a standard PSD file.');
+      const w=view.getUint32(18),h=view.getUint32(14);
+      if(w<16||h<16||w>4096||h>4096)throw Error('Supported PSD dimensions are 16–4096 pixels per side.');
+      const {readPsd}=(await import('ag-psd')).default;
+      const psd=readPsd(data,{skipLayerImageData:true,skipThumbnail:true});
+      if(!psd.canvas)throw Error('This PSD has no embedded composite image.');
+      const image=await FabricImage.fromURL(psd.canvas.toDataURL());
+      c.clear();size(w,h);q('#transparent').checked=true;q('#designName').value=file.name.replace(/\.psd$/i,'');add(image,'PSD composite');record();
+      notice.textContent='PSD composite imported. Undo restores the previous design.';
+    }catch(err){notice.textContent=err.message}finally{e.target.value=''}
+  };
   const formats={'PNG':'Lossless raster with transparency.','JPEG':'Compressed image with a white background.','WebP':'Compressed image with transparency.','SVG':'Vector shapes and type with embedded photos.','PDF':'Single-page document at canvas dimensions.','TIFF':'Uncompressed RGBA for print workflows.','BMP':'Uncompressed 24-bit bitmap with a white background.','Layered PSD':'One rasterized Photoshop layer per canvas object.','Editable JSON':'Reopen the canvas, editable text, photos, and shapes in dev use.'};
   for(const name of Object.keys(formats))q('#format').append(el('option',{},name));
   q('#format').onchange=()=>{q('.noteformat').textContent=formats[q('#format').value];q('#qualitywrap').hidden=!['JPEG','WebP'].includes(q('#format').value)};q('#format').onchange();
+  q('#viewZoom').onchange=e=>{zoom=Number(e.target.value);fit()};
+  c.on('object:moving',({target})=>{if(snapGrid&&target){target.set({left:Math.round(target.left/20)*20,top:Math.round(target.top/20)*20})}});
+  function keys(event){
+    if(event.target.closest('input,select,textarea,[contenteditable=true]')||active()?.isEditing||busy)return;
+    const mod=event.ctrlKey||event.metaKey,k=event.key.toLowerCase();
+    const cmd=mod&&k==='z'?(event.shiftKey?'redo':'undo'):mod&&k==='y'?'redo':mod&&k==='d'?'duplicate':k==='delete'||k==='backspace'?'delete':null;
+    if(cmd){event.preventDefault();if(!a(cmd).disabled)a(cmd).click();return}
+    const directions={ArrowLeft:[-1,0],ArrowRight:[1,0],ArrowUp:[0,-1],ArrowDown:[0,1]},dir=directions[event.key],obj=active();
+    if(dir&&obj&&!obj.lockMovementX){event.preventDefault();const step=event.shiftKey?10:1;obj.set({left:obj.left+dir[0]*step,top:obj.top+dir[1]*step});obj.setCoords();c.requestRenderAll();record()}
+  }
+  window.addEventListener('keydown',keys);
   c.on('object:modified',record);c.on('text:editing:exited',record);c.on('path:created',({path})=>{path.layerName='Brush stroke';record()});
   for(const event of ['selection:created','selection:updated','selection:cleared'])c.on(event,()=>{if(!disposed&&!busy)sync()});
   const observer=new ResizeObserver(fit);observer.observe(q('.designstage'));fit();record();
-  return ()=>{disposed=true;observer.disconnect();c.dispose()};
+  return ()=>{disposed=true;window.removeEventListener('keydown',keys);observer.disconnect();c.dispose()};
 }

@@ -39,8 +39,8 @@ export async function encode(format,canvas,design,project,quality){
     try{
       if(design.backgroundColor){layer.backgroundColor=design.backgroundColor;layer.renderAll();children.push({name:'Background',canvas:layer.toCanvasElement()});layer.backgroundColor=''}
       for(const obj of design.getObjects()){
-        const copy=await obj.clone();copy.visible=true;layer.add(copy);layer.renderAll();
-        children.push({name:obj.layerName||obj.type,hidden:!obj.visible,canvas:layer.toCanvasElement()});layer.remove(copy);
+        const copy=await obj.clone();copy.visible=true;copy.globalCompositeOperation='source-over';layer.add(copy);layer.renderAll();
+        children.push({name:obj.layerName||obj.type,hidden:!obj.visible,blendMode:({'source-over':'normal','color-dodge':'color dodge','color-burn':'color burn','hard-light':'hard light','soft-light':'soft light'})[obj.globalCompositeOperation]||obj.globalCompositeOperation||'normal',canvas:layer.toCanvasElement()});layer.remove(copy);
       }
       return [new Blob([writePsd({width:w,height:h,canvas,children},{trimImageData:true})],{type:'image/vnd.adobe.photoshop'}),'psd'];
     }finally{await layer.dispose()}

@@ -34,16 +34,11 @@ function resultContext(host) {
 }
 window.openTool=function(slug){
  if(slug==='receipt-builder'||slug==='photo-studio'){
-   const panel=$('#panel'),host=document.createElement('div');
-   $('#work').replaceChildren(host);panel.classList.add('wide');
-   host.textContent='Loading workspace…';
-   if(!panel.open)panel.showModal();
-   let cleanup;
-   const close=()=>{panel.classList.remove('wide');cleanup?.();host.remove()};
-   panel.addEventListener('close',close,{once:true});
+   const host=document.createElement('div');
+   $('#work').replaceChildren(host);host.textContent='Loading workspace…';
    (slug==='receipt-builder'?import('./studios/receipt.js'):import('./studios/photo.js'))
-     .then(async module=>{if(host.isConnected&&panel.open){const dispose=await module.mount(host);if(host.isConnected)cleanup=dispose;else dispose?.()}})
+     .then(module=>module.mount(host))
      .catch(error=>{host.textContent='Could not load the workspace. '+error.message});
    return;
  }
-let m=mods.find(x=>x[0]===slug);if(!m)return;let host=document.createElement('div');host.id='result';host.setAttribute('role','status');let context=resultContext(host),[fields,action,handler]=context.catalog[slug],print=context.print;$('#work').innerHTML='<div class="eyebrow mini"><i></i>'+groups[m[3]].toUpperCase()+'</div><h2>'+m[1]+'</h2><p>'+m[2]+'</p><p class="helpnote">'+guidance[slug]+'</p><form>'+fields+'<button class="run">'+action+'</button></form><div id="result" role="status"></div>'+(slug==='job-tracker'?'<div id="jobs"></div>':'');$('#result').replaceWith(host);$('#panel').addEventListener('close',context.release,{once:true});let form=$('#work form');form.onsubmit=async e=>{e.preventDefault();let button=form.querySelector('.run');button.disabled=true;button.textContent='Processing…';context.release();try{host.textContent='';await handler(Object.fromEntries(new FormData(form)),form)}catch(err){print(err.name==='OperationError'?'Could not decrypt. Check the passphrase and file integrity.':err.message)}finally{button.disabled=false;button.textContent=action}};showJobs();if(!$('#panel').open)$('#panel').showModal()};if(location.pathname.startsWith('/tools/'))openTool(location.pathname.split('/')[2]);
+let m=mods.find(x=>x[0]===slug);if(!m)return;let host=document.createElement('div');host.id='result';host.setAttribute('role','status');let context=resultContext(host),[fields,action,handler]=context.catalog[slug],print=context.print;$('#work').innerHTML='<div class="eyebrow mini"><i></i>'+groups[m[3]].toUpperCase()+'</div><h2>'+m[1]+'</h2><p>'+m[2]+'</p><p class="helpnote">'+guidance[slug]+'</p><form>'+fields+'<button class="run">'+action+'</button></form><div id="result" role="status"></div>'+(slug==='job-tracker'?'<div id="jobs"></div>':'');$('#result').replaceWith(host);let form=$('#work form');form.onsubmit=async e=>{e.preventDefault();let button=form.querySelector('.run');button.disabled=true;button.textContent='Processing…';context.release();try{host.textContent='';await handler(Object.fromEntries(new FormData(form)),form)}catch(err){print(err.name==='OperationError'?'Could not decrypt. Check the passphrase and file integrity.':err.message)}finally{button.disabled=false;button.textContent=action}};showJobs();};if(location.pathname.startsWith('/tools/'))openTool(location.pathname.split('/')[2]);

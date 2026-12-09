@@ -70,10 +70,10 @@ with tempfile.TemporaryDirectory() as tmp, sync_playwright() as pw:
         if fmt=="Excel (.xlsx)": assert "xl/workbook.xml" in ZipFile(path).namelist()
         if fmt in ["CSV","HTML"]: assert "Arunesh Studio" in path.read_text()
     page.reload()
-    assert page.get_by_label("Business name").input_value()=="Arunesh Studio"
+    expect(page.get_by_label("Business name")).to_have_value("Arunesh Studio")
     page.get_by_label("Business name").fill("Other")
     page.locator("[data-load]").set_input_files(path)
-    assert page.get_by_label("Business name").input_value()=="Arunesh Studio"
+    expect(page.get_by_label("Business name")).to_have_value("Arunesh Studio")
     page.goto("https://dev-use.test/tools/photo-studio/")
     page.get_by_label("Width (px)").fill("320")
     page.get_by_label("Height (px)").fill("240")
@@ -86,6 +86,16 @@ with tempfile.TemporaryDirectory() as tmp, sync_playwright() as pw:
     page.get_by_label("Crop width").fill("100")
     page.get_by_role("button",name="Apply crop").click()
     originals=page.locator(".layerlist li").count()
+    page.get_by_text("Color grading & retouching",exact=True).click()
+    page.get_by_label("Color preset").select_option("Sepia")
+    page.get_by_role("button",name="Retouch photo pixels").click()
+    page.get_by_label("Retouch brush surface").click(position={"x":15,"y":15})
+    page.get_by_role("button",name="Apply retouch").click()
+    page.get_by_role("button",name="Retouch photo pixels").wait_for()
+    page.get_by_text("Outline, shadow & mask",exact=True).click()
+    page.get_by_label("Layer mask").select_option("Ellipse")
+    page.get_by_text("Position, alignment & blending",exact=True).click()
+    page.get_by_label("Blend mode").select_option("multiply")
     page.get_by_role("button",name="Duplicate",exact=True).click()
     expect(page.locator(".layerlist li")).to_have_count(originals+1)
     count=page.locator(".layerlist li").count()
@@ -99,14 +109,24 @@ with tempfile.TemporaryDirectory() as tmp, sync_playwright() as pw:
             with Image.open(path) as image:
                 assert image.size==(320,240)
                 if fmt=="Layered PSD": assert image.n_frames>=count
+        if fmt=="Layered PSD": psd_file=path
         if fmt=="SVG": assert "<svg" in path.read_text()
         if fmt=="PDF": assert path.read_bytes().startswith(b"%PDF")
+    exported=json.loads(path.read_text())
+    image_layer=exported["canvas"]["objects"][-1]
+    assert image_layer["clipPath"]["type"]=="Ellipse"
+    assert image_layer["globalCompositeOperation"]=="multiply"
+    assert image_layer["adjustments"]["look"]=="Sepia"
     page.reload()
     page.locator("#project").set_input_files(path)
     page.get_by_text("Project opened.",exact=True).wait_for()
     expect(page.locator(".layerlist li")).to_have_count(count)
+    page.locator("#psdFile").set_input_files(psd_file)
+    expect(page.locator(".layerlist li")).to_have_count(1)
+    page.get_by_role("button",name="Undo",exact=True).click()
+    expect(page.locator(".layerlist li")).to_have_count(count)
     for width in [320,390,768,1200]:
         page.set_viewport_size({"width":width,"height":800})
-        assert page.locator("dialog").evaluate("e=>e.scrollWidth<=e.clientWidth+1"),width
+        assert page.locator("body").evaluate("e=>e.scrollWidth<=e.clientWidth+1"),width
     assert not errors,errors
     print("Editor workflows and exports passed.",flush=True)

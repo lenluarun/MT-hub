@@ -38,3 +38,11 @@ To use a system Chromium installation, set CHROMIUM_BIN to its executable path. 
 The Receipt & Bill Generator saves its draft locally and supports receipt, invoice and estimate layouts. It exports PDF, PNG, JPEG, CSV, XLSX, printable HTML and editable JSON.
 
 Photo & Design Studio supports photo layers, crop and tone adjustments, shapes, freehand strokes, type, templates and undo/redo. Export PNG, JPEG, WebP, SVG, PDF, TIFF, BMP, layered PSD or an editable JSON project. PSD uses a raster layer for each design object. Reopen JSON to continue editing text and adjustments in dev use.
+
+## Full-page tools and photo editing
+
+Each directory entry opens a standalone /tools/ page. The photo editor has a desktop canvas between its tools and layer inspector, plus a stacked mobile workspace. It includes alignment, skew, transform locks, 16 blending modes, ellipse and rounded masks, outlines, shadows, gradients, letter spacing, grid snapping, zoom, color grading, pixelation and sharpening.
+
+Open **Color grading & retouching** on a photo layer to erase or restore pixels, clone a sampled area, paint, lighten, darken, remove a sampled color or trace a lasso cutout. Apply the result to the layer or cancel the edit. The history controls can undo an applied edit.
+
+Open PSD reads the embedded composite from supported standard PSD files up to 4096 pixels per side. Layered PSD export preserves separate raster layers and supported blend modes. JSON is the editable native project format.

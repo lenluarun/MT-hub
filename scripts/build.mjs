@@ -1,5 +1,5 @@
 import { build } from 'esbuild';
-import { copyFile, mkdir, readFile, readdir, unlink } from 'node:fs/promises';
+import { copyFile, mkdir, readFile, writeFile, readdir, unlink } from 'node:fs/promises';
 
 await mkdir('dist/vendor', { recursive: true });
 await Promise.all([
@@ -18,9 +18,10 @@ for (const name of await readdir('dist/vendor')) {
   const path = 'dist/vendor/' + name;
   if (/-[A-Z0-9]{8}\.js$/.test(name) && !chunks.has(path)) await unlink(path);
 }
-const app = await readFile('dist/app.js', 'utf8');
-for (const match of app.matchAll(/^\['([^']+)'/gm)) {
+const app = await readFile('dist/catalog.js', 'utf8');
+for (const match of app.matchAll(/^\['([^']+)','([^']+)'/gm)) {
   const route = 'dist/tools/' + match[1];
   await mkdir(route, { recursive: true });
-  await copyFile('dist/index.html', route + '/index.html');
+  const shell = await readFile('studios/tool.html', 'utf8');
+  await writeFile(route + '/index.html', shell.replaceAll('{{title}}', match[2]).replace('{{slug}}',match[1]));
 }

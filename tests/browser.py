@@ -24,7 +24,7 @@ with sync_playwright() as pw:
  ctx=b.new_context(viewport={'width':390,'height':844},accept_downloads=True);ctx.route('**/*',serve);p=ctx.new_page();errors=[]
  p.on('pageerror',lambda e:errors.append(str(e)))
  def run(slug,fields,expect,files=None):
-  p.goto('https://dev-use.test/tools/'+slug+'/');p.locator('dialog[open]').wait_for()
+  p.goto('https://dev-use.test/tools/'+slug+'/');p.locator('#work .run').wait_for()
   for n,val in fields.items():
    elm=p.locator('form [name="'+n+'"]')
    if elm.evaluate('e=>e.tagName')=='SELECT':elm.select_option(val)

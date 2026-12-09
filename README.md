@@ -37,7 +37,7 @@ To use a system Chromium installation, set CHROMIUM_BIN to its executable path. 
 
 The Receipt & Bill Generator saves its draft locally and supports receipt, invoice and estimate layouts. It exports PDF, PNG, JPEG, CSV, XLSX, printable HTML and editable JSON.
 
-Photo & Design Studio supports photo layers, crop and tone adjustments, shapes, freehand strokes, type, templates and undo/redo. Export PNG, JPEG, WebP, SVG, PDF, TIFF, BMP, layered PSD or an editable JSON project. PSD uses a raster layer for each design object. Reopen JSON to continue editing text and adjustments in dev use.
+Photo & Design Studio supports photo layers, crop and tone adjustments, shapes, freehand strokes, type, templates and undo/redo. Export PNG, JPEG, WebP, SVG, PDF, TIFF, BMP, layered PSD or an editable JSON project. PSD writes editable Photoshop type layers, nested folders, layer masks and supported layer styles. Reopen JSON to continue editing text and adjustments in dev use.
 
 ## Full-page tools and photo editing
 
@@ -45,7 +45,7 @@ Each directory entry opens a standalone /tools/ page. The photo editor has a des
 
 Open **Color grading & retouching** on a photo layer to erase or restore pixels, clone a sampled area, paint, lighten, darken, remove a sampled color or trace a lasso cutout. Apply the result to the layer or cancel the edit. The history controls can undo an applied edit.
 
-Open PSD imports individual layers from standard PSD files up to 4096 pixels per side. Nested folders become paths in the layer list. Simple text imports as editable type. Pixel layers and available rendered previews import as separate images. Photoshop-specific adjustment settings and group compositing can differ. A flattened file opens as one background layer. Layered PSD export preserves separate raster layers and supported blend modes. JSON is the editable native project format.
+Open PSD imports individual layers from standard PSD files up to 4096 pixels per side. Nested folders become paths in the layer list. Simple text imports as editable type. Pixel layers and available rendered previews import as separate images. Photoshop-specific adjustment settings and group compositing can differ. A flattened file opens as one background layer. Use **Save for Photoshop** for a PSD with native text, folders, masks, supported effects, visibility, opacity and blend modes. Shapes, brushwork and browser photo filters export as raster layer content. Use **Find layer** to filter the inspector and **Layer folder** to organize layers into nested paths. JSON is the editable native project format.
 
 ## Cloudflare Pages
 

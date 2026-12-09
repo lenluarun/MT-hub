@@ -109,7 +109,7 @@ with tempfile.TemporaryDirectory() as tmp, sync_playwright() as pw:
         if fmt in ["PNG","JPEG","WebP","TIFF","BMP","Layered PSD"]:
             with Image.open(path) as image:
                 assert image.size==(320,240)
-                if fmt=="Layered PSD": assert image.n_frames>=count
+                if fmt=="Layered PSD": assert path.read_bytes().startswith(b"8BPS")
         if fmt=="Layered PSD": psd_file=path
         if fmt=="SVG": assert "<svg" in path.read_text()
         if fmt=="PDF": assert path.read_bytes().startswith(b"%PDF")
@@ -146,12 +146,41 @@ with tempfile.TemporaryDirectory() as tmp, sync_playwright() as pw:
     page.get_by_role("button",name="Title",exact=True).click()
     page.get_by_label("Text content").fill("Edited on mobile")
     page.get_by_label("Text content").press("Tab")
+    page.get_by_label("Layer folder").fill("Design / Headings")
+    page.get_by_label("Layer folder").press("Tab")
+    page.get_by_text("Outline, shadow & mask",exact=True).click()
+    page.get_by_label("Shadow blur",exact=True).fill("5")
+    page.get_by_label("Shadow blur",exact=True).press("Tab")
+    page.get_by_label("Outline width",exact=True).fill("2")
+    page.get_by_label("Outline width",exact=True).press("Tab")
+    page.get_by_label("Layer mask",exact=True).select_option("Ellipse")
+    page.get_by_label("Find layer").fill("Hidden patch")
+    expect(page.locator(".layerlist li")).to_have_count(1)
     page.get_by_role("button",name="[Hidden] Art / Hidden patch",exact=True).click()
+    page.get_by_label("Find layer").fill("")
     expect(page.get_by_label("Layer name",exact=True)).to_have_value("Hidden patch")
     saved=json.loads(export("Design export format","Export design","Editable JSON").read_text())
     patch,title=saved["canvas"]["objects"]
     assert patch["left"]==12 and patch["top"]==20 and not patch["visible"]
     assert abs(patch["opacity"]-.5)<.01 and title["text"]=="Edited on mobile"
+    native=export("Design export format","Export design","Layered PSD")
+    if target:=os.getenv("PSD_ROUNDTRIP_SAMPLE"):
+        Path(target).write_bytes(native.read_bytes())
+    subprocess.run(["node","-e", """
+      const {readPsd}=require('ag-psd'),fs=require('node:fs'),assert=require('node:assert/strict');
+      require('ag-psd').initializeCanvas(()=>{throw Error('Unexpected canvas allocation')},(width,height)=>({width,height,data:new Uint8ClampedArray(width*height*4)}));
+      const psd=readPsd(fs.readFileSync(process.argv[1]),{useImageData:true,skipCompositeImageData:true,logMissingFeatures:true,log:console.log});
+      const art=psd.children.find(x=>x.name==='Art'),head=psd.children.find(x=>x.name==='Design').children[0];
+      assert.equal(head.name,'Headings');const text=head.children[0];
+      assert.equal(text.text.text,'Edited on mobile');assert.equal(text.text.shapeType,'box');
+      assert.ok(text.mask.imageData.data.some(v=>v===0));assert.ok(text.mask.imageData.data.some(v=>v===255));
+      assert.equal(text.effects.dropShadow[0].size.value,5);assert.equal(text.effects.stroke[0].size.value,2);
+      assert.equal(art.children[0].hidden,true);assert.ok(Math.abs(art.children[0].opacity-.5)<.01);
+    """,str(native)],cwd=root.parent,check=True)
+    page.locator("#psdFile").set_input_files(native)
+    page.get_by_role("button",name="Design / Headings / Title",exact=True).click()
+    expect(page.get_by_label("Text content")).to_have_value("Edited on mobile")
+    expect(page.get_by_label("Shadow blur",exact=True)).to_have_value("5")
     page.get_by_role("button",name="Open tool navigation").click()
     expect(page.locator("#tool-drawer")).to_be_visible()
     page.locator("#tool-drawer").get_by_role("link",name="Receipt & Bill Generator").click()

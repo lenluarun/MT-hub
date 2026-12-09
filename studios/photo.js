@@ -20,21 +20,22 @@ export async function mount(host){
     <details open><summary>Add content</summary><div class="row"><label class="filebutton">Import photos<input id="images" type="file" accept="image/png,image/jpeg,image/webp,image/avif,image/gif,image/bmp" multiple></label><button data-a="text">Add text</button><button data-a="rect">Rectangle</button><button data-a="circle">Ellipse</button><button data-a="triangle">Triangle</button><button data-a="star">Star</button><button data-a="hexagon">Hexagon</button><button data-a="arrow">Arrow</button></div>
     <label>Brush color<input id="brushColor" type="color" value="#172323"></label>${number('Brush width','brushWidth',1,160,12)}<button data-a="draw" aria-pressed="false">Draw with brush</button></details>
     <details open><summary>Selected layer</summary><div id="properties"></div></details>
-    <details open><summary>Layers</summary><p class="hint">Front to back. Select a layer here or on the canvas.</p><ul class="layerlist"></ul></details><button class="previewjump" data-jump="stage">View canvas & export</button></div>
+    <details open><summary>Layers</summary><p class="hint">Select a layer to edit it. Use Layer folder to organize layers, with / between nested folders.</p><label>Find layer<input type="search" id="findLayer" placeholder="Name or folder"></label><ul class="layerlist"></ul></details><button class="previewjump" data-jump="stage">View canvas & export</button></div>
   <div class="stage"><button class="previewjump" data-jump="controls">Canvas controls</button><button class="previewjump" data-jump="inspector">Layers & properties</button><div class="row toolbar"><button data-a="undo">Undo</button><button data-a="redo">Redo</button><button data-a="duplicate">Duplicate</button><button data-a="delete">Delete layer</button><button data-a="flatten">Flatten canvas</button><label>Zoom <select id="viewZoom"><option value="1">Fit</option><option value="0.5">50% of fit</option><option value="1.5">150% of fit</option><option value="2">200% of fit</option><option value="3">300% of fit</option></select></label><button data-a="grid" aria-pressed="false">Grid</button><button data-a="snap" aria-pressed="false">Snap to grid</button></div>
-  <div class="designstage"><canvas aria-label="Design canvas"></canvas></div><div class="actionbar"><select aria-label="Design export format" id="format"></select><button class="primary" data-a="export">Export design</button></div>
+  <div class="designstage"><canvas aria-label="Design canvas"></canvas></div><div class="actionbar"><select aria-label="Design export format" id="format"></select><button class="primary" data-a="export">Export design</button><button id="savePSD">Save for Photoshop</button></div>
   <label id="qualitywrap" hidden>Image quality <input id="quality" type="range" min="10" max="100" value="94"></label><div class="noteformat"></div><div class="notice" role="status"></div></div></div>`;
   const q=s=>host.querySelector(s),a=k=>q('[data-a="'+k+'"]'),notice=q('.notice'),props=q('#properties');
   const right=el('aside',{class:'inspector','aria-label':'Layer inspector'});
   const selected=props.closest('details'),layers=q('.layerlist').closest('details');
   right.append(layers,selected);q('.studiolayout').append(right);
   let width=1080,height=1080,busy=false,disposed=false,zoom=1;
+  let psdGroups=[];
   const expanded=new Set();
   props.addEventListener('toggle',event=>{const detail=event.target;if(detail.tagName==='DETAILS'&&detail.isConnected){const key=detail.querySelector('summary')?.textContent;if(detail.open)expanded.add(key);else expanded.delete(key)}},true);
-  FabricObject.customProperties=[...new Set([...(FabricObject.customProperties||[]),'layerName','psdFolder','adjustments','lockMovementX','lockMovementY','lockScalingX','lockScalingY','lockRotation','hasControls'])];
+  FabricObject.customProperties=[...new Set([...(FabricObject.customProperties||[]),'layerName','psdFolder','psdGroupKey','psdSource','adjustments','lockMovementX','lockMovementY','lockScalingX','lockScalingY','lockRotation','hasControls'])];
   const c=new Canvas(q('canvas'),{width,height,backgroundColor:'#ffffff',preserveObjectStacking:true,enableRetinaScaling:false,selection:false});
   c.freeDrawingBrush=new PencilBrush(c);c.freeDrawingBrush.color=q('#brushColor').value;c.freeDrawingBrush.width=12;
-  const active=()=>c.getActiveObject(),snap=()=>({version:1,width,height,name:q('#designName').value,canvas:c.toJSON()});
+  const active=()=>c.getActiveObject(),snap=()=>({version:1,width,height,psdGroups,name:q('#designName').value,canvas:c.toJSON()});
   const history=[],future=[];
   function record(){if(busy||disposed)return;const value=JSON.stringify(snap());if(history.at(-1)!==value){history.push(value);if(history.length>26)history.shift();future.length=0}sync()}
   function fit(){
@@ -53,8 +54,10 @@ export async function mount(host){
     for(const cmd of ['duplicate','delete'])a(cmd).disabled=!active();
     const list=q('.layerlist');list.replaceChildren();
     for(const obj of [...c.getObjects()].reverse()){
+      if(!(String(obj.psdFolder||'')+' '+(obj.layerName||obj.type)).toLowerCase().includes(q('#findLayer').value.trim().toLowerCase()))continue;
       const li=el('li'),b=el('button',{class:active()===obj?'chosen':''},(obj.visible?'':'[Hidden] ')+(obj.psdFolder?obj.psdFolder+' / ':'')+(obj.layerName||obj.type));b.onclick=()=>{toggleDraw(false);c.setActiveObject(obj);c.requestRenderAll();sync()};li.append(b);list.append(li);
     }
+    for(const detail of props.querySelectorAll('details')){const name=detail.querySelector('summary')?.textContent;if(detail.open)expanded.add(name);else expanded.delete(name)}
     props.replaceChildren();const obj=active();if(!obj){props.textContent='Select a layer to edit its properties.';return}
     function control(title,type,value,apply,extra={}){
       const label=el('label',{},title),input=el(type==='select'?'select':'input',{'aria-label':title});
@@ -62,6 +65,7 @@ export async function mount(host){
       input.value=value;input.onchange=()=>{apply(type==='number'||type==='range'?Number(input.value):input.value);obj.setCoords();c.requestRenderAll();record()};label.append(input);props.append(label);
     }
     control('Layer name','text',obj.layerName||obj.type,v=>obj.layerName=v);
+    control('Layer folder','text',obj.psdFolder||'',v=>{obj.psdFolder=v.split('/').map(part=>part.trim()).filter(Boolean).join(' / ');obj.psdGroupKey=null});
     if(obj instanceof Textbox){
       control('Text content','text',obj.text,v=>obj.set('text',v));
       control('Font','select',obj.fontFamily,v=>obj.set('fontFamily',v),{choices:['Arial','Georgia','Verdana','Courier New','Trebuchet MS','Impact','Times New Roman']});
@@ -99,7 +103,7 @@ export async function mount(host){
       if(!['Textbox','Rect','Ellipse','Triangle','Image','Path','Polygon'].includes(obj.type))throw Error('This project contains an unsupported layer.');
       if(obj.type==='Image'&&!/^data:image\/(png|jpeg|webp|gif|bmp|avif);base64,/i.test(obj.src))throw Error('Project photos must be embedded image files.');
     }
-    busy=true;try{c.discardActiveObject();await c.loadFromJSON(project.canvas);size(project.width,project.height);q('#designName').value=String(project.name||'Untitled design');q('#transparent').checked=!c.backgroundColor;if(/^#[a-f0-9]{6}$/i.test(c.backgroundColor))q('#bg').value=c.backgroundColor;toggleDraw(false);c.requestRenderAll()}finally{busy=false;sync()}
+    busy=true;try{c.discardActiveObject();await c.loadFromJSON(project.canvas);psdGroups=project.psdGroups||[];size(project.width,project.height);q('#designName').value=String(project.name||'Untitled design');q('#transparent').checked=!c.backgroundColor;if(/^#[a-f0-9]{6}$/i.test(c.backgroundColor))q('#bg').value=c.backgroundColor;toggleDraw(false);c.requestRenderAll()}finally{busy=false;sync()}
   }
   function polygon(name,relative){
     const size=extents()*.34;add(new Polygon(relative.map(([x,y])=>({x:x*size,y:y*size})),{left:width*.25,top:height*.22,fill:'#4b8e86'}),name);record();
@@ -114,7 +118,7 @@ export async function mount(host){
       if(!c.getObjects().length)return;
       c.discardActiveObject();c.renderAll();
       const image=await FabricImage.fromURL(c.toDataURL({format:'png'}));
-      c.clear();c.backgroundColor='';q('#transparent').checked=true;add(image,'Flattened artwork');record();
+      c.clear();psdGroups=[];c.backgroundColor='';q('#transparent').checked=true;add(image,'Flattened artwork');record();
     },
     resize(){size(q('#dw').value,q('#dh').value);record()},
     text(){toggleDraw(false);add(textLayer('Your text',width*.12,height*.15,width*.68,extents()*.09,'#172323'));record()},
@@ -165,16 +169,18 @@ export async function mount(host){
       const design=await importPsd(file);
       busy=true;
       try{
-        c.discardActiveObject();c.clear();size(design.width,design.height);toggleDraw(false);
+        c.discardActiveObject();c.clear();psdGroups=design.groups||[];size(design.width,design.height);toggleDraw(false);
         q('#transparent').checked=true;q('#designName').value=file.name.replace(/\.psd$/i,'');
         c.add(...design.objects);c.setActiveObject(design.objects.findLast(obj=>obj.visible)||design.objects.at(-1));c.requestRenderAll();
       }finally{busy=false}
       record();notice.textContent='Imported '+design.objects.length+' editable layers.'+(design.issues.length?' Simplified: '+design.issues.join('; ')+'.':'');
     }catch(err){notice.textContent=err.message}finally{input.disabled=false;input.value=''}
   };
-  const formats={'PNG':'Lossless raster with transparency.','JPEG':'Compressed image with a white background.','WebP':'Compressed image with transparency.','SVG':'Vector shapes and type with embedded photos.','PDF':'Single-page document at canvas dimensions.','TIFF':'Uncompressed RGBA for print workflows.','BMP':'Uncompressed 24-bit bitmap with a white background.','Layered PSD':'One rasterized Photoshop layer per canvas object.','Editable JSON':'Reopen the canvas, editable text, photos, and shapes in dev use.'};
+  const formats={'PNG':'Lossless raster with transparency.','JPEG':'Compressed image with a white background.','WebP':'Compressed image with transparency.','SVG':'Vector shapes and type with embedded photos.','PDF':'Single-page document at canvas dimensions.','TIFF':'Uncompressed RGBA for print workflows.','BMP':'Uncompressed 24-bit bitmap with a white background.','Layered PSD':'Editable type, nested folders, layer masks and Photoshop layer styles.','Editable JSON':'Reopen the canvas, editable text, photos, and shapes in dev use.'};
   for(const name of Object.keys(formats))q('#format').append(el('option',{},name));
+  q('#savePSD').onclick=()=>{q('#format').value='Layered PSD';q('#format').onchange();a('export').click()};
   q('#format').onchange=()=>{q('.noteformat').textContent=formats[q('#format').value];q('#qualitywrap').hidden=!['JPEG','WebP'].includes(q('#format').value)};q('#format').onchange();
+  q('#findLayer').oninput=sync;
   q('#viewZoom').onchange=e=>{zoom=Number(e.target.value);fit()};
   c.on('object:moving',({target})=>{if(snapGrid&&target){target.set({left:Math.round(target.left/20)*20,top:Math.round(target.top/20)*20})}});
   function keys(event){

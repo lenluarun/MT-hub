@@ -1,5 +1,7 @@
 # MT HUB
 
+<p align="center"><img src="dist/brand/lenlu-groups.svg" width="92" height="106" alt="Lenlu Groups"></p>
+
 A LENLU GROUPS digital product developed by Arunesh. The hub includes 17 browser utilities for developer workflows, media conversion, document processing and productivity.
 
 ## Run locally

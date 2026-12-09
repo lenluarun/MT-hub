@@ -3,6 +3,7 @@ import io
 import json
 import mimetypes
 import os
+import subprocess
 import tempfile
 from pathlib import Path
 from urllib.parse import urlparse
@@ -122,11 +123,42 @@ with tempfile.TemporaryDirectory() as tmp, sync_playwright() as pw:
     page.get_by_text("Project opened.",exact=True).wait_for()
     expect(page.locator(".layerlist li")).to_have_count(count)
     page.locator("#psdFile").set_input_files(psd_file)
-    expect(page.locator(".layerlist li")).to_have_count(1)
+    expect(page.locator(".layerlist li")).to_have_count(count+1)
+    page.locator(".layerlist button").last.click()
+    expect(page.get_by_label("Layer name",exact=True)).to_have_value("Background")
     page.get_by_role("button",name="Undo",exact=True).click()
     expect(page.locator(".layerlist li")).to_have_count(count)
     for width in [320,390,768,1200]:
         page.set_viewport_size({"width":width,"height":800})
         assert page.locator("body").evaluate("e=>e.scrollWidth<=e.clientWidth+1"),width
+    fixture=tmp / "layer-test.psd"
+    subprocess.run(["node","-e", """
+      const {writePsdBuffer}=require('ag-psd'),fs=require('node:fs');
+      const tile={width:4,height:4,data:new Uint8ClampedArray(64).fill(255)};
+      fs.writeFileSync(process.argv[1],writePsdBuffer({width:100,height:100,children:[
+        {name:'Art',children:[{name:'Hidden patch',left:12,top:20,hidden:true,opacity:.5,imageData:tile}]},
+        {name:'Title',left:4,top:5,text:{text:'Edit me',style:{fontSize:8}},imageData:tile}
+      ]}));
+    """,str(fixture)],cwd=root.parent,check=True)
+    page.set_viewport_size({"width":390,"height":844})
+    page.locator("#psdFile").set_input_files(fixture)
+    expect(page.locator(".layerlist li")).to_have_count(2)
+    page.get_by_role("button",name="Title",exact=True).click()
+    page.get_by_label("Text content").fill("Edited on mobile")
+    page.get_by_label("Text content").press("Tab")
+    page.get_by_role("button",name="[Hidden] Art / Hidden patch",exact=True).click()
+    expect(page.get_by_label("Layer name",exact=True)).to_have_value("Hidden patch")
+    saved=json.loads(export("Design export format","Export design","Editable JSON").read_text())
+    patch,title=saved["canvas"]["objects"]
+    assert patch["left"]==12 and patch["top"]==20 and not patch["visible"]
+    assert abs(patch["opacity"]-.5)<.01 and title["text"]=="Edited on mobile"
+    page.get_by_role("button",name="Open tool navigation").click()
+    expect(page.locator("#tool-drawer")).to_be_visible()
+    page.locator("#tool-drawer").get_by_role("link",name="Receipt & Bill Generator").click()
+    expect(page.get_by_label("Business name")).to_be_visible()
+    page.goto("https://dev-use.test/")
+    page.get_by_role("button",name="Open tool navigation").click()
+    page.keyboard.press("Escape")
+    expect(page.locator("#tool-drawer")).not_to_be_visible()
     assert not errors,errors
     print("Editor workflows and exports passed.",flush=True)

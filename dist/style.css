@@ -15,3 +15,10 @@ dialog.wide{width:min(1180px,97vw);max-width:97vw;max-height:95svh}.wide .dialog
 @media(max-width:720px){.photo .inspector{width:100%}.toolpage .studioheading{padding:14px}.photo .designstage{max-height:60vh}}
 .photo .grid-on .canvas-container:after{content:'';pointer-events:none;position:absolute;inset:0;background:linear-gradient(#7777 1px,transparent 1px),linear-gradient(90deg,#7777 1px,transparent 1px);background-size:var(--grid-px) var(--grid-px)}.photo button[aria-pressed=true]{background:#ffda2c}.photo .designstage{max-height:68vh}.photo .layerlist{max-height:220px;overflow:auto}.toolpage .stage,.toolpage .controls,.toolpage .inspector{min-width:0}
 #work [hidden]{display:none!important}
+.nav-toggle{border:1px solid #737b75;padding:4px 9px;font-size:18px;background:transparent;color:inherit;line-height:1.5}
+#tool-drawer{margin:0 0 0 auto;width:min(360px,90vw);height:100dvh;max-height:100dvh;max-width:90vw;background:#f6f7f3;border:0;border-left:4px solid #191c1a;overflow:auto;padding:0}
+#tool-drawer[open]{animation:slide-tools .2s ease-out}#tool-drawer::backdrop{background:#111a}
+.drawer-head{position:sticky;top:0;display:flex;align-items:center;justify-content:space-between;background:#191c1a;color:white;padding:13px 18px}.drawer-head button{font-size:23px;background:none;border:0;color:white}
+#tool-drawer nav{display:grid;margin:0;padding:14px 18px;background:transparent;gap:1px}#tool-drawer nav h3{font:700 12px monospace;margin:15px 4px 5px;color:#555d57}#tool-drawer nav a{padding:10px;color:#191c1a;font-size:14px}#tool-drawer nav a:hover,#tool-drawer nav a[aria-current]{background:#ffda27}
+@keyframes slide-tools{from{transform:translateX(100%)}to{transform:translateX(0)}}
+@media(prefers-reduced-motion:reduce){#tool-drawer[open]{animation:none}}

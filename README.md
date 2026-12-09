@@ -45,4 +45,8 @@ Each directory entry opens a standalone /tools/ page. The photo editor has a des
 
 Open **Color grading & retouching** on a photo layer to erase or restore pixels, clone a sampled area, paint, lighten, darken, remove a sampled color or trace a lasso cutout. Apply the result to the layer or cancel the edit. The history controls can undo an applied edit.
 
-Open PSD reads the embedded composite from supported standard PSD files up to 4096 pixels per side. Layered PSD export preserves separate raster layers and supported blend modes. JSON is the editable native project format.
+Open PSD imports individual layers from standard PSD files up to 4096 pixels per side. Nested folders become paths in the layer list. Simple text imports as editable type. Pixel layers and available rendered previews import as separate images. Photoshop-specific adjustment settings and group compositing can differ. A flattened file opens as one background layer. Layered PSD export preserves separate raster layers and supported blend modes. JSON is the editable native project format.
+
+## Cloudflare Pages
+
+Connect this repository to a Pages project with production branch `main`, root directory at the repository root, build command `npm run build`, and output directory `dist`. Use Node.js 22. The checked-in Wrangler configuration declares the static Pages output directory. Direct tool URLs resolve to generated HTML pages.

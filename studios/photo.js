@@ -14,14 +14,14 @@ export async function mount(host){
     <details open><summary>Canvas & templates</summary>
     <label>Design name<input id="designName" value="Untitled design"></label>
     <label>Canvas preset<select id="preset"></select></label><div class="pair">${number('Width (px)','dw',16,4096,1080)}${number('Height (px)','dh',16,4096,1080)}</div>
-    <div class="row"><button data-a="resize">Resize canvas</button><label class="filebutton">Open project<input id="project" type="file" accept=".json"></label><label class="filebutton">Open PSD<input id="psdFile" type="file" accept=".psd"></label></div><p class="hint">PSD import opens the embedded raster composite as a photo layer. JSON preserves editable dev use layers.</p>
+    <div class="row"><button data-a="resize">Resize canvas</button><label class="filebutton">Open project<input id="project" type="file" accept=".json"></label><label class="filebutton">Open PSD<input id="psdFile" type="file" accept=".psd"></label></div><p class="hint">Open a PSD to edit its layers individually. Folder paths appear in the layer list. Save as editable JSON to continue later.</p>
     <label>Template<select id="template"><option>Editorial cover</option><option>Event poster</option><option>Sale announcement</option></select></label><button data-a="template">Add template layers</button>
     <div class="pair"><label>Background<input id="bg" type="color" value="#ffffff"></label><label><input id="transparent" type="checkbox"> Transparent</label></div></details>
     <details open><summary>Add content</summary><div class="row"><label class="filebutton">Import photos<input id="images" type="file" accept="image/png,image/jpeg,image/webp,image/avif,image/gif,image/bmp" multiple></label><button data-a="text">Add text</button><button data-a="rect">Rectangle</button><button data-a="circle">Ellipse</button><button data-a="triangle">Triangle</button><button data-a="star">Star</button><button data-a="hexagon">Hexagon</button><button data-a="arrow">Arrow</button></div>
     <label>Brush color<input id="brushColor" type="color" value="#172323"></label>${number('Brush width','brushWidth',1,160,12)}<button data-a="draw" aria-pressed="false">Draw with brush</button></details>
     <details open><summary>Selected layer</summary><div id="properties"></div></details>
     <details open><summary>Layers</summary><p class="hint">Front to back. Select a layer here or on the canvas.</p><ul class="layerlist"></ul></details><button class="previewjump" data-jump="stage">View canvas & export</button></div>
-  <div class="stage"><button class="previewjump" data-jump="controls">Edit layers & canvas</button><div class="row toolbar"><button data-a="undo">Undo</button><button data-a="redo">Redo</button><button data-a="duplicate">Duplicate</button><button data-a="delete">Delete layer</button><button data-a="flatten">Flatten canvas</button><label>Zoom <select id="viewZoom"><option value="1">Fit</option><option value="0.5">50% of fit</option><option value="1.5">150% of fit</option><option value="2">200% of fit</option><option value="3">300% of fit</option></select></label><button data-a="grid" aria-pressed="false">Grid</button><button data-a="snap" aria-pressed="false">Snap to grid</button></div>
+  <div class="stage"><button class="previewjump" data-jump="controls">Canvas controls</button><button class="previewjump" data-jump="inspector">Layers & properties</button><div class="row toolbar"><button data-a="undo">Undo</button><button data-a="redo">Redo</button><button data-a="duplicate">Duplicate</button><button data-a="delete">Delete layer</button><button data-a="flatten">Flatten canvas</button><label>Zoom <select id="viewZoom"><option value="1">Fit</option><option value="0.5">50% of fit</option><option value="1.5">150% of fit</option><option value="2">200% of fit</option><option value="3">300% of fit</option></select></label><button data-a="grid" aria-pressed="false">Grid</button><button data-a="snap" aria-pressed="false">Snap to grid</button></div>
   <div class="designstage"><canvas aria-label="Design canvas"></canvas></div><div class="actionbar"><select aria-label="Design export format" id="format"></select><button class="primary" data-a="export">Export design</button></div>
   <label id="qualitywrap" hidden>Image quality <input id="quality" type="range" min="10" max="100" value="94"></label><div class="noteformat"></div><div class="notice" role="status"></div></div></div>`;
   const q=s=>host.querySelector(s),a=k=>q('[data-a="'+k+'"]'),notice=q('.notice'),props=q('#properties');
@@ -31,7 +31,7 @@ export async function mount(host){
   let width=1080,height=1080,busy=false,disposed=false,zoom=1;
   const expanded=new Set();
   props.addEventListener('toggle',event=>{const detail=event.target;if(detail.tagName==='DETAILS'&&detail.isConnected){const key=detail.querySelector('summary')?.textContent;if(detail.open)expanded.add(key);else expanded.delete(key)}},true);
-  FabricObject.customProperties=[...new Set([...(FabricObject.customProperties||[]),'layerName','adjustments','lockMovementX','lockMovementY','lockScalingX','lockScalingY','lockRotation','hasControls'])];
+  FabricObject.customProperties=[...new Set([...(FabricObject.customProperties||[]),'layerName','psdFolder','adjustments','lockMovementX','lockMovementY','lockScalingX','lockScalingY','lockRotation','hasControls'])];
   const c=new Canvas(q('canvas'),{width,height,backgroundColor:'#ffffff',preserveObjectStacking:true,enableRetinaScaling:false,selection:false});
   c.freeDrawingBrush=new PencilBrush(c);c.freeDrawingBrush.color=q('#brushColor').value;c.freeDrawingBrush.width=12;
   const active=()=>c.getActiveObject(),snap=()=>({version:1,width,height,name:q('#designName').value,canvas:c.toJSON()});
@@ -53,7 +53,7 @@ export async function mount(host){
     for(const cmd of ['duplicate','delete'])a(cmd).disabled=!active();
     const list=q('.layerlist');list.replaceChildren();
     for(const obj of [...c.getObjects()].reverse()){
-      const li=el('li'),b=el('button',{class:active()===obj?'chosen':''},(obj.visible?'':'[Hidden] ')+(obj.layerName||obj.type));b.onclick=()=>{toggleDraw(false);c.setActiveObject(obj);c.requestRenderAll();sync()};li.append(b);list.append(li);
+      const li=el('li'),b=el('button',{class:active()===obj?'chosen':''},(obj.visible?'':'[Hidden] ')+(obj.psdFolder?obj.psdFolder+' / ':'')+(obj.layerName||obj.type));b.onclick=()=>{toggleDraw(false);c.setActiveObject(obj);c.requestRenderAll();sync()};li.append(b);list.append(li);
     }
     props.replaceChildren();const obj=active();if(!obj){props.textContent='Select a layer to edit its properties.';return}
     function control(title,type,value,apply,extra={}){
@@ -159,18 +159,18 @@ export async function mount(host){
   q('#project').onchange=async e=>{try{if(!e.target.files[0])return;await restore(JSON.parse(await e.target.files[0].text()));record();notice.textContent='Project opened.'}catch(err){notice.textContent=err.message}finally{e.target.value=''}};
   q('#psdFile').onchange=async e=>{
     const file=e.target.files[0];if(!file)return;
+    const input=e.target;input.disabled=true;notice.textContent='Reading Photoshop layers…';
     try{
-      const data=await file.arrayBuffer(),view=new DataView(data);
-      if(data.byteLength<26||view.getUint32(0)!==0x38425053||view.getUint16(4)!==1)throw Error('Choose a standard PSD file.');
-      const w=view.getUint32(18),h=view.getUint32(14);
-      if(w<16||h<16||w>4096||h>4096)throw Error('Supported PSD dimensions are 16–4096 pixels per side.');
-      const {readPsd}=(await import('ag-psd')).default;
-      const psd=readPsd(data,{skipLayerImageData:true,skipThumbnail:true});
-      if(!psd.canvas)throw Error('This PSD has no embedded composite image.');
-      const image=await FabricImage.fromURL(psd.canvas.toDataURL());
-      c.clear();size(w,h);q('#transparent').checked=true;q('#designName').value=file.name.replace(/\.psd$/i,'');add(image,'PSD composite');record();
-      notice.textContent='PSD composite imported. Undo restores the previous design.';
-    }catch(err){notice.textContent=err.message}finally{e.target.value=''}
+      const {importPsd}=await import('./psd.js');
+      const design=await importPsd(file);
+      busy=true;
+      try{
+        c.discardActiveObject();c.clear();size(design.width,design.height);toggleDraw(false);
+        q('#transparent').checked=true;q('#designName').value=file.name.replace(/\.psd$/i,'');
+        c.add(...design.objects);c.setActiveObject(design.objects.findLast(obj=>obj.visible)||design.objects.at(-1));c.requestRenderAll();
+      }finally{busy=false}
+      record();notice.textContent='Imported '+design.objects.length+' editable layers.'+(design.issues.length?' Simplified: '+design.issues.join('; ')+'.':'');
+    }catch(err){notice.textContent=err.message}finally{input.disabled=false;input.value=''}
   };
   const formats={'PNG':'Lossless raster with transparency.','JPEG':'Compressed image with a white background.','WebP':'Compressed image with transparency.','SVG':'Vector shapes and type with embedded photos.','PDF':'Single-page document at canvas dimensions.','TIFF':'Uncompressed RGBA for print workflows.','BMP':'Uncompressed 24-bit bitmap with a white background.','Layered PSD':'One rasterized Photoshop layer per canvas object.','Editable JSON':'Reopen the canvas, editable text, photos, and shapes in dev use.'};
   for(const name of Object.keys(formats))q('#format').append(el('option',{},name));

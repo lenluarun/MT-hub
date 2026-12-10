@@ -1,24 +1,56 @@
+import {assetBlob,canOpenSmart,convertPhoto,openAsset,updateInstance} from './smart.js';
+import {cleanupEditor} from './cleanup.js';
 import {samplePalette} from './palette.js';
 import {workspace,templates} from './workspace.js';
 import {alpineLayers} from './alpine.js';
 import {Canvas,Textbox,Rect,Ellipse,Triangle,FabricImage,FabricObject,PencilBrush,Polygon} from 'fabric';
-import {el,picture,save,safeName} from './common.js';
+import {el,picture,readData,save,safeName} from './common.js';
 import {inspector,refreshPixels} from './adjust.js';
 import {encode} from './formats.js';
 
 const sizes={'Portrait post':[1080,1350],'Square post':[1080,1080],'Presentation':[1920,1080],'Business card':[1050,600],'Desktop wallpaper':[2560,1440],'Story / reel':[1080,1920],'Video thumbnail':[1280,720],'Landscape post':[1200,630],'A4 portrait':[2480,3508]};
 const fitSize=n=>Math.max(16,Math.min(4096,Math.round(Number(n)||1080)));
 const textLayer=(text,x,y,width,size,color)=>new Textbox(text,{left:x,top:y,width,fontSize:size,fill:color,fontFamily:'Arial',fontWeight:'bold',layerName:text.slice(0,30)});
-export async function mount(host){
+export async function mount(host,embedded=null){
   host.className='studio photo';
   const show=workspace(host);
   host.inert=true;
   const q=s=>host.querySelector(s),a=k=>q('[data-a="'+k+'"]'),notice=q('.notice'),props=q('#properties');
   let width=1080,height=1080,busy=false,disposed=false,zoom=1;
   let psdGroups=[];
+  let cleanupObject,cleanupSource,closeCleanup;
+  function refreshCleanup(){
+    const obj=active(),source=obj?.smart?null:obj?._originalElement;
+    if(cleanupObject===obj&&cleanupSource===source&&q('#cleanupTools').hasChildNodes())return;
+    closeCleanup?.();cleanupObject=obj;cleanupSource=source;
+    const box=q('#cleanupTools');box.replaceChildren();
+    if(obj instanceof FabricImage&&!obj.smart){
+      closeCleanup=cleanupEditor(box,obj,()=>{c.requestRenderAll();notice.textContent='Photo updated. Undo is available.';record()});
+    }else box.textContent=obj?.smart?'Open the smart object contents to clean up its source.':'Select a photo in the canvas or Layers.';
+  }
+  async function editContents(obj){
+    host.inert=true;
+    const child=el('div');
+    try{
+      const design=await openAsset(obj.smart);
+      const instances=c.getObjects().filter(o=>o.smart?.file.id===obj.smart.file.id);
+      if(instances.some(o=>!canOpenSmart(o.smart)))throw Error('One instance uses a warp or smart filter. Download its source to edit it externally.');
+      let disposeChild;
+      function back(){disposeChild?.();child.remove();host.hidden=false;host.inert=false;fit();show('Edit');sync()}
+      host.after(child);host.hidden=true;
+      disposeChild=await mount(child,{design,name:obj.smart.file.name,back,
+        async save(blob,preview){
+          const image=new Image();image.src=preview;await image.decode();
+          const file={id:obj.smart.file.id,name:obj.smart.file.name.replace(/\.[^.]+$/,'')+'.psd',type:'8BPS',bytes:await readData(blob)};
+          for(const instance of instances)updateInstance(instance,file,image);
+          c.requestRenderAll();record();back();notice.textContent='Smart object updated.';
+        }});
+    }catch(error){child.remove();host.hidden=false;host.inert=false;notice.textContent=error.message;fit()}
+  }
+
   const expanded=new Set();
   props.addEventListener('toggle',event=>{const detail=event.target;if(detail.tagName==='DETAILS'&&detail.isConnected){const key=detail.querySelector('summary')?.textContent;if(detail.open)expanded.add(key);else expanded.delete(key)}},true);
-  FabricObject.customProperties=[...new Set([...(FabricObject.customProperties||[]),'layerName','psdFolder','psdGroupKey','psdSource','adjustments','lockMovementX','lockMovementY','lockScalingX','lockScalingY','lockRotation','hasControls'])];
+  FabricObject.customProperties=[...new Set([...(FabricObject.customProperties||[]),'layerName','smart','psdFolder','psdGroupKey','psdSource','adjustments','lockMovementX','lockMovementY','lockScalingX','lockScalingY','lockRotation','hasControls'])];
   const c=new Canvas(q('canvas'),{width,height,backgroundColor:'#ffffff',preserveObjectStacking:true,enableRetinaScaling:false,selection:false});
   c.freeDrawingBrush=new PencilBrush(c);c.freeDrawingBrush.color=q('#brushColor').value;c.freeDrawingBrush.width=12;
   const active=()=>c.getActiveObject(),snap=()=>({version:1,width,height,psdGroups,name:q('#designName').value,canvas:c.toJSON()});
@@ -37,7 +69,9 @@ export async function mount(host){
   function toggleDraw(on){c.isDrawingMode=on;a('draw').setAttribute('aria-pressed',on);a('draw').textContent=on?'Finish drawing':'Draw with brush'}
   function sync(){
     q('#artboardInfo').textContent=width+' × '+height+' px · '+c.getObjects().length+' layers';
-    const editablePhoto=active() instanceof FabricImage;
+    refreshCleanup();
+    const editablePhoto=active() instanceof FabricImage&&!active().smart;
+    q('#cleanPhoto').hidden=!editablePhoto;
     q('#lookHint').textContent=editablePhoto?'Apply a look to the selected photo.':'Select a photo layer to apply a look.';
     a('enhance').disabled=!editablePhoto;
     q('#replaceImage').closest('label').hidden=!editablePhoto;
@@ -57,6 +91,19 @@ export async function mount(host){
       if(type==='select'){input.append(...extra.choices.map(x=>el('option',{},x)))}else{input.type=type;for(const [k,v] of Object.entries(extra))input.setAttribute(k,v)}
       input.value=value;input.onchange=()=>{apply(type==='number'||type==='range'?Number(input.value):input.value);obj.setCoords();c.requestRenderAll();record()};label.append(input);props.append(label);
     }
+    if(obj instanceof FabricImage){
+      const box=el('div',{class:'smart-tools'});props.append(box);
+      if(obj.smart){
+        const edit=el('button',{},'Edit smart object contents');edit.disabled=!canOpenSmart(obj.smart);edit.onclick=()=>editContents(obj);
+        const download=el('button',{},'Download embedded file');download.onclick=()=>save(assetBlob(obj.smart.file),obj.smart.file.name);
+        box.append(el('strong',{},'Smart object'),edit,download);
+        if(edit.disabled)box.append(el('p',{},'This embedded format or transform supports source download.'));
+      }else{
+        const convert=el('button',{},'Convert to smart object');convert.onclick=()=>{
+          try{convertPhoto(obj);record();notice.textContent='Smart object created.'}catch(error){notice.textContent=error.message}
+        };box.append(convert);
+      }
+    }
     control('Layer name','text',obj.layerName||obj.type,v=>obj.layerName=v);
     control('Layer folder','text',obj.psdFolder||'',v=>{obj.psdFolder=v.split('/').map(part=>part.trim()).filter(Boolean).join(' / ');obj.psdGroupKey=null});
     if(obj instanceof Textbox){
@@ -73,7 +120,7 @@ export async function mount(host){
     action('Bring forward',()=>c.bringObjectForward(obj));action('Send backward',()=>c.sendObjectBackwards(obj));action(obj.visible?'Hide':'Show',()=>obj.visible=!obj.visible);
     action('Flip X',()=>obj.set('flipX',!obj.flipX));action('Flip Y',()=>obj.set('flipY',!obj.flipY));action('Center',()=>c.centerObject(obj));
     if(obj instanceof Textbox){action('Bold',()=>obj.set('fontWeight',obj.fontWeight==='bold'?'normal':'bold'));action('Italic',()=>obj.set('fontStyle',obj.fontStyle==='italic'?'normal':'italic'))}
-    if(obj instanceof FabricImage){
+    if(obj instanceof FabricImage&&!obj.smart){
       for(const prop of ['Brightness','Contrast','Saturation','Blur']){
         const key=prop.toLowerCase();control(prop,'range',obj.adjustments?.[key]||0,v=>{
           obj.adjustments={...obj.adjustments,[key]:v};refreshPixels(obj);
@@ -248,7 +295,7 @@ export async function mount(host){
   q('#viewZoom').onchange=e=>{zoom=Number(e.target.value);fit()};
   c.on('object:moving',({target})=>{if(snapGrid&&target){target.set({left:Math.round(target.left/20)*20,top:Math.round(target.top/20)*20})}});
   function keys(event){
-    if(event.target.closest('input,select,textarea,[contenteditable=true]')||active()?.isEditing||busy)return;
+    if(host.hidden||host.inert||event.target.closest('input,select,textarea,[contenteditable=true]')||active()?.isEditing||busy)return;
     const mod=event.ctrlKey||event.metaKey,k=event.key.toLowerCase();
     const cmd=mod&&k==='z'?(event.shiftKey?'redo':'undo'):mod&&k==='y'?'redo':mod&&k==='d'?'duplicate':k==='delete'||k==='backspace'?'delete':null;
     if(cmd){event.preventDefault();if(!a(cmd).disabled)a(cmd).click();return}
@@ -259,7 +306,26 @@ export async function mount(host){
   c.on('object:modified',record);c.on('text:editing:exited',record);c.on('path:created',({path})=>{path.layerName='Brush stroke';record()});
   for(const event of ['selection:created','selection:updated','selection:cleared'])c.on(event,()=>{if(!disposed&&!busy)sync()});
   const observer=new ResizeObserver(fit);observer.observe(q('.designstage'));size(1080,1350);
-  try{await commands.template('Alpine journal')}catch(err){notice.textContent=err.message;q('#designName').value='Untitled design';record()}
+  try{
+    if(embedded){
+      const {design}=embedded;
+      q('#designName').value=embedded.name;psdGroups=design.groups;
+      c.backgroundColor='';q('#transparent').checked=true;size(design.width,design.height);
+      c.add(...design.objects);
+      if(design.objects.length)c.setActiveObject(design.objects.at(-1));
+      const bar=el('div',{class:'contents-bar'}),apply=el('button',{},'Save contents'),cancel=el('button',{},'Cancel contents');
+      bar.append(el('strong',{},'Editing embedded contents'),apply,cancel);host.prepend(bar);
+      apply.onclick=async()=>{
+        host.inert=true;
+        try{
+          c.discardActiveObject();c.renderAll();const composite=c.toCanvasElement();
+          const [blob]=await encode('Layered PSD',composite,c,snap(),1);
+          await embedded.save(blob,composite.toDataURL());
+        }catch(error){notice.textContent=error.message;host.inert=false}
+      };
+      cancel.onclick=embedded.back;c.requestRenderAll();record();show('Layers');
+    }else await commands.template('Alpine journal');
+  }catch(err){notice.textContent=err.message;q('#designName').value='Untitled design';record()}
   host.inert=false;
-  return ()=>{disposed=true;window.removeEventListener('keydown',keys);observer.disconnect();c.dispose()};
+  return ()=>{disposed=true;closeCleanup?.();window.removeEventListener('keydown',keys);observer.disconnect();c.dispose()};
 }

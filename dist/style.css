@@ -83,3 +83,9 @@ dialog.wide{width:min(1180px,97vw);max-width:97vw;max-height:95svh}.wide .dialog
 .photo .swatches button {width:38px;height:38px;border:1px solid #8889}
 .photo .toolbar .filebutton {font-size:12px!important}
 @media(max-width:720px){.photo .toolbar {flex-wrap:nowrap;overflow-x:auto}.photo .toolbar>* {flex-shrink:0;white-space:nowrap}.photo .toolbar .filebutton {padding:8px 5px}}
+.photo .cleanup-surface {display:block;max-width:100%;max-height:48svh;width:auto;height:auto;margin:10px auto;touch-action:none;cursor:crosshair;background:repeating-conic-gradient(#d8dadd 0 25%,white 0 50%) 0 0/14px 14px}
+.photo .smart-tools,.photo .contents-bar {display:flex;flex-wrap:wrap;align-items:center;gap:6px}
+.photo .contents-bar {background:#f7e8a7;padding:8px 12px;border-bottom:1px solid #cbc08b}
+.photo .smart-tools strong {width:100%}
+.photo #cleanupTools button {min-height:44px;margin:2px}
+.photo #cleanupTools p {margin:8px 0}

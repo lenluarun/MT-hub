@@ -1,3 +1,4 @@
+import {packSmart} from './smart.js';
 import {FabricImage, Rect, Textbox, Shadow, util} from 'fabric';
 import {readData,toBlob} from './common.js';
 import {blendModes} from './adjust.js';
@@ -102,6 +103,11 @@ export async function importPsd(file){
       }else{
         object=new Rect({...base,width:Math.max(1,(layer.right??0)-base.left),height:Math.max(1,(layer.bottom??0)-base.top),fill:'transparent',strokeWidth:0});
         issues.add('layers without preview pixels (imported empty)');
+      }
+      if(layer.placedLayer){
+        const file=decoded.linkedFiles?.find(f=>f.id===layer.placedLayer.id);
+        if(file?.data&&object instanceof FabricImage)await packSmart(object,layer.placedLayer,file);
+        else issues.add('unavailable linked smart objects represented by their preview');
       }
       object.psdGroupKey=parent;
       const source={adjustment:layer.adjustment,effects:layer.effects,text:object instanceof Textbox?undefined:layer.text,vectorMask:layer.vectorMask,clipping:layer.clipping,

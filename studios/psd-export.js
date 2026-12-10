@@ -1,3 +1,4 @@
+import {attachSmart} from './smart.js';
 import {Color, Rect, StaticCanvas, Textbox, util} from 'fabric';
 
 const px=value=>({units:'Pixels',value});
@@ -56,7 +57,7 @@ async function generatedMask(obj,surface){
   return {canvas:alpha,left:0,top:0,right:alpha.width,bottom:alpha.height,defaultColor:obj.clipPath.inverted?255:0};
 }
 export async function editablePsd(canvas,design,project){
-  const {writePsd}=(await import('ag-psd')).default,w=canvas.width,h=canvas.height,children=[],folders=new Map();
+  const {writePsd}=(await import('ag-psd')).default,w=canvas.width,h=canvas.height,children=[],folders=new Map(),files=new Map();
   const surface=new StaticCanvas(null,{width:w,height:h,enableRetinaScaling:false,renderOnAddRemove:false});
   const specs=new Map((project.psdGroups||[]).map(g=>[g.key,g]));
   async function folder(key,path){
@@ -86,9 +87,10 @@ export async function editablePsd(canvas,design,project){
       else if(obj.clipPath)layer.mask=await generatedMask(obj,surface);
       if(orig.vectorMask)layer.vectorMask=orig.vectorMask;
       if(orig.clipping)layer.clipping=true;
+      if(obj.smart)await attachSmart(layer,obj,files);
       target.push(layer);
     }
     for(const group of specs.values())await folder(group.key,'');
-    return new Blob([writePsd({width:w,height:h,canvas,children},{trimImageData:true,invalidateTextLayers:true})],{type:'image/vnd.adobe.photoshop'});
+    return new Blob([writePsd({width:w,height:h,canvas,children,linkedFiles:[...files.values()]},{trimImageData:true,invalidateTextLayers:true})],{type:'image/vnd.adobe.photoshop'});
   }finally{await surface.dispose()}
 }

@@ -50,13 +50,13 @@ export function inspector(parent,obj,canvas,commit){
     const type=section('Advanced typography');field(type,'Letter spacing','number',obj.charSpacing,v=>obj.set('charSpacing',v));field(type,'Line height','number',obj.lineHeight,v=>obj.set('lineHeight',Math.max(.2,v)),{step:.05,min:.2});
     action(type,'Toggle underline',()=>obj.set('underline',!obj.underline));action(type,'Toggle strikethrough',()=>obj.set('linethrough',!obj.linethrough));
   }
-  if(obj instanceof FabricImage){
+  if(obj instanceof FabricImage&&!obj.smart){
     const tone=section('Color grading & retouching'),a=obj.adjustments||{};
     const adjust=(k,v)=>{obj.adjustments={...obj.adjustments,[k]:v};refreshPixels(obj)};
     field(tone,'Color preset','select',a.look||'Original',v=>adjust('look',v),Object.keys(looks));
     for(const [key,title,min,max,step,start] of [['vibrance','Vibrance',-100,100,1,0],['hue','Hue shift',-180,180,1,0],['gamma','Midtone gamma',.2,3,.05,1],['sharpen','Sharpen',0,100,1,0],['pixelate','Pixel size',1,64,1,1]])field(tone,title,'range',a[key]??start,v=>adjust(key,v),{min,max,step});
     action(tone,'Reset adjustments',()=>{obj.adjustments={};refreshPixels(obj)});retouchPanel(tone,obj,commit);
-  }else if(obj.type!=='path'){
+  }else if(!(obj instanceof FabricImage)&&obj.type!=='path'){
     const grad=section('Gradient fill'),colors=obj.fill?.colorStops||[];
     const inputs=[0,1].map((i)=>{const label=el('label',{},i?'End color':'Start color'),input=el('input',{type:'color'});input.value=colors[i]?.color||(i?'#f2ce36':'#265e75');label.append(input);grad.append(label);return input});
     const angle=el('select',{'aria-label':'Gradient direction'});angle.append(...['Horizontal','Vertical','Diagonal'].map(v=>el('option',{},v)));grad.append(angle);

@@ -35,7 +35,12 @@ with tempfile.TemporaryDirectory() as tmp, sync_playwright() as pw:
     page.on("pageerror", lambda error: errors.append(str(error)))
     page.set_default_timeout(12000)
 
+    def panel(name):
+        page.locator('[data-panel="'+name+'"]').click()
+
     def export(format_label, button, fmt):
+        if format_label=="Design export format":
+            panel("Export")
         page.get_by_label(format_label).select_option(fmt)
         try:
             with page.expect_download(timeout=20000) as download:
@@ -76,10 +81,26 @@ with tempfile.TemporaryDirectory() as tmp, sync_playwright() as pw:
     page.locator("[data-load]").set_input_files(path)
     expect(page.get_by_label("Business name")).to_have_value("Arunesh Studio")
     page.goto("https://dev-use.test/tools/photo-studio/")
+    expect(page.locator(".layerlist li")).to_have_count(6)
+    page.locator("#replaceImage").set_input_files(logo)
+    expect(page.locator(".notice")).to_have_text("Photo replaced.")
+    panel("Looks")
+    page.get_by_role("button",name="Monochrome",exact=True).click()
+    expect(page.locator('[data-look="Monochrome"]')).to_have_attribute("aria-pressed","true")
+    panel("Palette")
+    page.get_by_role("button",name="Sample design colors").click()
+    page.locator(".swatches button").first.click()
+    panel("Text")
+    page.get_by_role("button",name="Pull quote",exact=True).click()
+    expect(page.get_by_label("Text content")).to_have_value("Pull quote")
+    panel("Canvas")
+    page.get_by_role("button",name="New blank design").click()
     page.get_by_label("Width (px)").fill("320")
     page.get_by_label("Height (px)").fill("240")
     page.get_by_role("button",name="Resize canvas").click()
-    page.get_by_role("button",name="Add template layers").click()
+    panel("Templates")
+    page.locator('[data-template="1"]').click()
+    panel("Text")
     page.get_by_role("button",name="Add text",exact=True).click()
     page.get_by_label("Text content").fill("Arunesh")
     page.get_by_label("Text content").press("Tab")
@@ -154,10 +175,13 @@ with tempfile.TemporaryDirectory() as tmp, sync_playwright() as pw:
     page.get_by_label("Outline width",exact=True).fill("2")
     page.get_by_label("Outline width",exact=True).press("Tab")
     page.get_by_label("Layer mask",exact=True).select_option("Ellipse")
+    panel("Layers")
     page.get_by_label("Find layer").fill("Hidden patch")
     expect(page.locator(".layerlist li")).to_have_count(1)
     page.get_by_role("button",name="[Hidden] Art / Hidden patch",exact=True).click()
+    panel("Layers")
     page.get_by_label("Find layer").fill("")
+    panel("Edit")
     expect(page.get_by_label("Layer name",exact=True)).to_have_value("Hidden patch")
     saved=json.loads(export("Design export format","Export design","Editable JSON").read_text())
     patch,title=saved["canvas"]["objects"]

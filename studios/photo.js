@@ -1,33 +1,19 @@
+import {samplePalette} from './palette.js';
+import {workspace,templates} from './workspace.js';
+import {alpineLayers} from './alpine.js';
 import {Canvas,Textbox,Rect,Ellipse,Triangle,FabricImage,FabricObject,PencilBrush,Polygon} from 'fabric';
 import {el,picture,save,safeName} from './common.js';
 import {inspector,refreshPixels} from './adjust.js';
 import {encode} from './formats.js';
 
-const sizes={'Square post':[1080,1080],'Story / reel':[1080,1920],'Video thumbnail':[1280,720],'Landscape post':[1200,630],'A4 portrait':[2480,3508]};
+const sizes={'Portrait post':[1080,1350],'Square post':[1080,1080],'Presentation':[1920,1080],'Business card':[1050,600],'Desktop wallpaper':[2560,1440],'Story / reel':[1080,1920],'Video thumbnail':[1280,720],'Landscape post':[1200,630],'A4 portrait':[2480,3508]};
 const fitSize=n=>Math.max(16,Math.min(4096,Math.round(Number(n)||1080)));
 const textLayer=(text,x,y,width,size,color)=>new Textbox(text,{left:x,top:y,width,fontSize:size,fill:color,fontFamily:'Arial',fontWeight:'bold',layerName:text.slice(0,30)});
-function number(label,id,min,max,value,step=1){return '<label>'+label+'<input type="number" id="'+id+'" min="'+min+'" max="'+max+'" step="'+step+'" value="'+value+'"></label>'}
 export async function mount(host){
   host.className='studio photo';
-  host.innerHTML=`<div class="studioheading"><h2>Photo & Design Studio</h2><p>Arrange photos, type, shapes, and brush strokes on a layered canvas. Save an editable project to return to it later.</p></div>
-  <div class="studiolayout"><div class="controls">
-    <details open><summary>Canvas & templates</summary>
-    <label>Design name<input id="designName" value="Untitled design"></label>
-    <label>Canvas preset<select id="preset"></select></label><div class="pair">${number('Width (px)','dw',16,4096,1080)}${number('Height (px)','dh',16,4096,1080)}</div>
-    <div class="row"><button data-a="resize">Resize canvas</button><label class="filebutton">Open project<input id="project" type="file" accept=".json"></label><label class="filebutton">Open PSD<input id="psdFile" type="file" accept=".psd"></label></div><p class="hint">Open a PSD to edit its layers individually. Folder paths appear in the layer list. Save as editable JSON to continue later.</p>
-    <label>Template<select id="template"><option>Editorial cover</option><option>Event poster</option><option>Sale announcement</option></select></label><button data-a="template">Add template layers</button>
-    <div class="pair"><label>Background<input id="bg" type="color" value="#ffffff"></label><label><input id="transparent" type="checkbox"> Transparent</label></div></details>
-    <details open><summary>Add content</summary><div class="row"><label class="filebutton">Import photos<input id="images" type="file" accept="image/png,image/jpeg,image/webp,image/avif,image/gif,image/bmp" multiple></label><button data-a="text">Add text</button><button data-a="rect">Rectangle</button><button data-a="circle">Ellipse</button><button data-a="triangle">Triangle</button><button data-a="star">Star</button><button data-a="hexagon">Hexagon</button><button data-a="arrow">Arrow</button></div>
-    <label>Brush color<input id="brushColor" type="color" value="#172323"></label>${number('Brush width','brushWidth',1,160,12)}<button data-a="draw" aria-pressed="false">Draw with brush</button></details>
-    <details open><summary>Selected layer</summary><div id="properties"></div></details>
-    <details open><summary>Layers</summary><p class="hint">Select a layer to edit it. Use Layer folder to organize layers, with / between nested folders.</p><label>Find layer<input type="search" id="findLayer" placeholder="Name or folder"></label><ul class="layerlist"></ul></details><button class="previewjump" data-jump="stage">View canvas & export</button></div>
-  <div class="stage"><button class="previewjump" data-jump="controls">Canvas controls</button><button class="previewjump" data-jump="inspector">Layers & properties</button><div class="row toolbar"><button data-a="undo">Undo</button><button data-a="redo">Redo</button><button data-a="duplicate">Duplicate</button><button data-a="delete">Delete layer</button><button data-a="flatten">Flatten canvas</button><label>Zoom <select id="viewZoom"><option value="1">Fit</option><option value="0.5">50% of fit</option><option value="1.5">150% of fit</option><option value="2">200% of fit</option><option value="3">300% of fit</option></select></label><button data-a="grid" aria-pressed="false">Grid</button><button data-a="snap" aria-pressed="false">Snap to grid</button></div>
-  <div class="designstage"><canvas aria-label="Design canvas"></canvas></div><div class="actionbar"><select aria-label="Design export format" id="format"></select><button class="primary" data-a="export">Export design</button><button id="savePSD">Save for Photoshop</button></div>
-  <label id="qualitywrap" hidden>Image quality <input id="quality" type="range" min="10" max="100" value="94"></label><div class="noteformat"></div><div class="notice" role="status"></div></div></div>`;
+  const show=workspace(host);
+  host.inert=true;
   const q=s=>host.querySelector(s),a=k=>q('[data-a="'+k+'"]'),notice=q('.notice'),props=q('#properties');
-  const right=el('aside',{class:'inspector','aria-label':'Layer inspector'});
-  const selected=props.closest('details'),layers=q('.layerlist').closest('details');
-  right.append(layers,selected);q('.studiolayout').append(right);
   let width=1080,height=1080,busy=false,disposed=false,zoom=1;
   let psdGroups=[];
   const expanded=new Set();
@@ -40,7 +26,7 @@ export async function mount(host){
   function record(){if(busy||disposed)return;const value=JSON.stringify(snap());if(history.at(-1)!==value){history.push(value);if(history.length>26)history.shift();future.length=0}sync()}
   function fit(){
     const outer=q('.designstage');if(!outer||disposed)return;
-    const available=Math.max(70,outer.clientWidth-24),high=Math.min(innerHeight*(innerWidth<=720?.43:.57),650);
+    const available=Math.max(70,outer.clientWidth-24),high=Math.max(100,outer.clientHeight-24);
     const scale=zoom*Math.min(available/width,high/height);
     c.setDimensions({width:Math.max(1,Math.floor(width*scale))+'px',height:Math.max(1,Math.floor(height*scale))+'px'},{cssOnly:true});
     outer.style.setProperty('--grid-px',String(scale*20)+'px');c.calcOffset();
@@ -50,12 +36,19 @@ export async function mount(host){
   const extents=()=>Math.min(width,height);
   function toggleDraw(on){c.isDrawingMode=on;a('draw').setAttribute('aria-pressed',on);a('draw').textContent=on?'Finish drawing':'Draw with brush'}
   function sync(){
+    q('#artboardInfo').textContent=width+' × '+height+' px · '+c.getObjects().length+' layers';
+    const editablePhoto=active() instanceof FabricImage;
+    q('#lookHint').textContent=editablePhoto?'Apply a look to the selected photo.':'Select a photo layer to apply a look.';
+    a('enhance').disabled=!editablePhoto;
+    q('#replaceImage').closest('label').hidden=!editablePhoto;
+    q('#photoLooks').hidden=!editablePhoto;
+    for(const b of host.querySelectorAll('[data-look]')){b.disabled=!editablePhoto;b.setAttribute('aria-pressed',String(editablePhoto&&(active().adjustments?.look||'Original')===b.dataset.look))}
     a('undo').disabled=history.length<2;a('redo').disabled=!future.length;
     for(const cmd of ['duplicate','delete'])a(cmd).disabled=!active();
     const list=q('.layerlist');list.replaceChildren();
     for(const obj of [...c.getObjects()].reverse()){
       if(!(String(obj.psdFolder||'')+' '+(obj.layerName||obj.type)).toLowerCase().includes(q('#findLayer').value.trim().toLowerCase()))continue;
-      const li=el('li'),b=el('button',{class:active()===obj?'chosen':''},(obj.visible?'':'[Hidden] ')+(obj.psdFolder?obj.psdFolder+' / ':'')+(obj.layerName||obj.type));b.onclick=()=>{toggleDraw(false);c.setActiveObject(obj);c.requestRenderAll();sync()};li.append(b);list.append(li);
+      const li=el('li'),b=el('button',{class:active()===obj?'chosen':''},(obj.visible?'':'[Hidden] ')+(obj.psdFolder?obj.psdFolder+' / ':'')+(obj.layerName||obj.type));b.onclick=()=>{toggleDraw(false);c.setActiveObject(obj);c.requestRenderAll();sync();show('Edit')};li.append(b);list.append(li);
     }
     for(const detail of props.querySelectorAll('details')){const name=detail.querySelector('summary')?.textContent;if(detail.open)expanded.add(name);else expanded.delete(name)}
     props.replaceChildren();const obj=active();if(!obj){props.textContent='Select a layer to edit its properties.';return}
@@ -86,6 +79,13 @@ export async function mount(host){
           obj.adjustments={...obj.adjustments,[key]:v};refreshPixels(obj);
         },{min:prop==='Blur'?0:-100,max:100});
       }
+      const presets=el('div',{class:'row'});props.append(el('h3',{},'Center crop'),presets);
+      for(const [name,ratio] of [['Square',1],['Portrait',4/5],['Widescreen',16/9]]){
+        const crop=el('button',{},name);presets.append(crop);
+        crop.onclick=()=>{const w=Math.min(obj.width,obj.height*ratio),h=w/ratio;
+          obj.set({cropX:obj.cropX+(obj.width-w)/2,cropY:obj.cropY+(obj.height-h)/2,width:w,height:h});
+          obj.setCoords();c.requestRenderAll();record()};
+      }
       const original=obj._originalElement,group=el('div',{class:'pair'}),inputs={};
       for(const [key,val] of Object.entries({Left:obj.cropX,Top:obj.cropY,Width:obj.width,Height:obj.height})){
         const label=el('label',{},'Crop '+key.toLowerCase()),i=el('input',{type:'number',min:key==='Left'||key==='Top'?0:1,'aria-label':'Crop '+key.toLowerCase()});i.value=Math.round(val);inputs[key]=i;label.append(i);group.append(label);
@@ -110,7 +110,46 @@ export async function mount(host){
   }
   function radial(n,inner){return Array.from({length:n},(_,i)=>{const a=-Math.PI/2+2*Math.PI*i/n,r=i%2?inner:.5;return [.5+r*Math.cos(a),.5+r*Math.sin(a)]})}
   let snapGrid=false;
+  function applyLook(look){
+    const obj=active();if(!(obj instanceof FabricImage))return;
+    obj.adjustments={...obj.adjustments,...look};refreshPixels(obj);c.requestRenderAll();record();
+  }
+  for(const b of host.querySelectorAll('[data-look]'))b.onclick=()=>applyLook({look:b.dataset.look});
+  function addType(name,fraction,style){
+    const obj=textLayer(name,width*.1,height*.18,width*.8,extents()*fraction,'#242b29');
+    obj.set(style);add(obj,name);record();show('Edit');
+  }
+  function useColor(value){
+    const target=q('#colorTarget').value,obj=active();
+    if(target==='Canvas background'){
+      c.backgroundColor=value;q('#bg').value=value;q('#transparent').checked=false;
+    }else if(target==='Brush'){
+      c.freeDrawingBrush.color=value;q('#brushColor').value=value;
+    }else{
+      if(!obj||obj instanceof FabricImage){notice.textContent='Select a text, shape or brush layer first.';return}
+      obj.set(obj.type==='path'?'stroke':'fill',value);
+    }
+    c.requestRenderAll();record();notice.textContent='Applied '+value+' to '+target.toLowerCase()+'.';
+  }
+  function swatches(colors){
+    q('.swatches').replaceChildren(...colors.map(color=>{
+      const b=el('button',{'aria-label':'Apply '+color,title:color});b.style.background=color;
+      b.onclick=()=>{q('#studioColor').value=color;useColor(color)};return b;
+    }));
+  }
+  swatches(['#212529','#f6f0e5','#f8d346','#de845f','#6f8796','#254e51']);
   const commands={
+    useColor(){useColor(q('#studioColor').value)},
+    sample(){c.renderAll();const colors=samplePalette(c.lowerCanvasEl);if(colors.length){swatches(colors);notice.textContent='Choose a sampled color to apply it.'}else notice.textContent='Add visible artwork to sample its colors.'},
+    blank(){c.clear();psdGroups=[];c.backgroundColor='#ffffff';q('#transparent').checked=false;q('#bg').value='#ffffff';q('#designName').value='Untitled design';size(1080,1080);record()},
+    enhance(){applyLook({contrast:12,saturation:10,vibrance:8,sharpen:12})},
+    display(){addType('Display title',.14,{fontFamily:'Georgia',fontWeight:'normal'})},
+    subtitle(){addType('Subtitle',.065,{fontWeight:'normal'})},
+    caption(){addType('CAPTION',.032,{charSpacing:150})},
+    quote(){addType('Pull quote',.09,{fontFamily:'Georgia',fontStyle:'italic',fontWeight:'normal'})},
+    diamond(){polygon('Diamond',[[.5,0],[1,.5],[.5,1],[0,.5]])},
+    pentagon(){polygon('Pentagon',radial(5,.5))},burst(){polygon('Sunburst',radial(32,.37))},
+    chevron(){polygon('Chevron',[[0,0],[.55,0],[1,.5],[.55,1],[0,1],[.45,.5]])},
     star(){polygon('Star',radial(10,.22))},hexagon(){polygon('Hexagon',radial(6,.5))},arrow(){polygon('Arrow',[[0,.35],[.6,.35],[.6,.08],[1,.5],[.6,.92],[.6,.65],[0,.65]])},
     grid(){a('grid').setAttribute('aria-pressed',q('.designstage').classList.toggle('grid-on'))},
     snap(){snapGrid=!snapGrid;a('snap').setAttribute('aria-pressed',snapGrid)},
@@ -121,7 +160,7 @@ export async function mount(host){
       c.clear();psdGroups=[];c.backgroundColor='';q('#transparent').checked=true;add(image,'Flattened artwork');record();
     },
     resize(){size(q('#dw').value,q('#dh').value);record()},
-    text(){toggleDraw(false);add(textLayer('Your text',width*.12,height*.15,width*.68,extents()*.09,'#172323'));record()},
+    text(){toggleDraw(false);add(textLayer('Your text',width*.12,height*.15,width*.68,extents()*.09,'#172323'));record();show('Edit')},
     rect(){add(new Rect({left:width*.15,top:height*.18,width:width*.38,height:height*.22,fill:'#e9bd28'}),'Rectangle');record()},
     circle(){add(new Ellipse({left:width*.22,top:height*.24,rx:extents()*.16,ry:extents()*.16,fill:'#298475'}),'Ellipse');record()},
     triangle(){add(new Triangle({left:width*.25,top:height*.25,width:extents()*.32,height:extents()*.32,fill:'#dd7752'}),'Triangle');record()},
@@ -130,8 +169,11 @@ export async function mount(host){
     async duplicate(){if(active()){const copy=await active().clone();copy.set({left:copy.left+16,top:copy.top+16});add(copy,(copy.layerName||copy.type)+' copy');record()}},
     async undo(){if(history.length<2)return;const prev=history.at(-2);await restore(JSON.parse(prev));future.push(history.pop());sync()},
     async redo(){if(!future.length)return;const next=future.at(-1);await restore(JSON.parse(next));history.push(future.pop());sync()},
-    template(){
-      const choice=q('#template').value,editorial=choice==='Editorial cover',event=choice==='Event poster';
+    async template(choice){
+      if(choice==='Alpine journal'){
+        const items=await alpineLayers(width,height);c.add(...items);c.setActiveObject(items[3]);c.requestRenderAll();record();return;
+      }
+      const editorial=choice==='Editorial cover',event=choice==='Event poster';
       const bg=editorial?'#183b35':event?'#403e87':'#f4d637',fg=editorial?'#edf8d5':event?'#fff3bb':'#211e16';
       add(new Rect({left:0,top:0,width,height,fill:bg}),'Template backdrop');
       if(editorial)add(new Ellipse({left:width*.47,top:height*.07,rx:width*.32,ry:height*.32,fill:'#87ab86'}),'Editorial graphic');
@@ -147,6 +189,11 @@ export async function mount(host){
       save(blob,safeName(project.name)+'.'+ext);notice.textContent='Exported '+format+'.';
     }
   };
+  for(const b of host.querySelectorAll('[data-template]'))b.onclick=async()=>{
+    if(busy)return;host.inert=true;
+    try{toggleDraw(false);await commands.template(templates[Number(b.dataset.template)])}
+    catch(err){notice.textContent=err.message}finally{host.inert=false;b.focus()}
+  };
   for(const button of host.querySelectorAll('[data-a]'))button.onclick=async()=>{
     if(busy)return;const id=button.dataset.a;button.disabled=true;
     try{if(!['draw','undo','redo'].includes(id))toggleDraw(false);await commands[id]()}catch(err){notice.textContent=err.message}finally{button.disabled=false;sync()}
@@ -156,10 +203,27 @@ export async function mount(host){
   q('#bg').oninput=e=>{c.backgroundColor=e.target.value;q('#transparent').checked=false;c.requestRenderAll()};q('#bg').onchange=record;
   q('#transparent').onchange=e=>{c.backgroundColor=e.target.checked?'':q('#bg').value;c.requestRenderAll();record()};
   q('#designName').onchange=record;
-  async function addImages(files){try{toggleDraw(false);for(const file of files){const {image}=await picture(file);const obj=new FabricImage(image,{layerName:file.name});const scale=Math.min(width*.85/obj.width,height*.85/obj.height);obj.scale(scale);c.centerObject(obj);add(obj);record()}}catch(err){notice.textContent=err.message}}
+  async function addImages(files){try{toggleDraw(false);for(const file of files){const {image}=await picture(file);const obj=new FabricImage(image,{layerName:file.name});const scale=Math.min(width*.85/obj.width,height*.85/obj.height);obj.scale(scale);c.centerObject(obj);add(obj);record();show('Edit')}}catch(err){notice.textContent=err.message}}
+  q('#replaceImage').onchange=async event=>{
+    const input=event.target,file=input.files[0],obj=active();
+    if(!file||!(obj instanceof FabricImage))return;
+    host.inert=true;
+    try{
+      const {image}=await picture(file);
+      const tile=el('canvas');
+      tile.width=Math.min(4096,Math.max(1,Math.round(obj.width)));
+      tile.height=Math.min(4096,Math.max(1,Math.round(obj.height)));
+      const scale=Math.max(tile.width/image.width,tile.height/image.height);
+      tile.getContext('2d').drawImage(image,(tile.width-image.width*scale)/2,(tile.height-image.height*scale)/2,image.width*scale,image.height*scale);
+      const replacement=new Image();replacement.src=tile.toDataURL();await replacement.decode();
+      const bounds={width:obj.width,height:obj.height},sx=obj.scaleX,sy=obj.scaleY;
+      obj.setElement(replacement);
+      obj.set({width:tile.width,height:tile.height,cropX:0,cropY:0,scaleX:sx*bounds.width/tile.width,scaleY:sy*bounds.height/tile.height});
+      obj.applyFilters();obj.setCoords();c.requestRenderAll();record();notice.textContent='Photo replaced.';
+    }catch(err){notice.textContent=err.message}finally{input.value='';host.inert=false}
+  };
   q('#images').onchange=async e=>{await addImages(e.target.files);e.target.value=''};
   const stage=q('.designstage');stage.addEventListener('dragover',e=>e.preventDefault());stage.addEventListener('drop',e=>{e.preventDefault();addImages(e.dataTransfer.files)});
-  for(const btn of host.querySelectorAll('[data-jump]'))btn.onclick=()=>q('.'+btn.dataset.jump).scrollIntoView({block:'center'});
   q('#project').onchange=async e=>{try{if(!e.target.files[0])return;await restore(JSON.parse(await e.target.files[0].text()));record();notice.textContent='Project opened.'}catch(err){notice.textContent=err.message}finally{e.target.value=''}};
   q('#psdFile').onchange=async e=>{
     const file=e.target.files[0];if(!file)return;
@@ -173,7 +237,7 @@ export async function mount(host){
         q('#transparent').checked=true;q('#designName').value=file.name.replace(/\.psd$/i,'');
         c.add(...design.objects);c.setActiveObject(design.objects.findLast(obj=>obj.visible)||design.objects.at(-1));c.requestRenderAll();
       }finally{busy=false}
-      record();notice.textContent='Imported '+design.objects.length+' editable layers.'+(design.issues.length?' Simplified: '+design.issues.join('; ')+'.':'');
+      record();show('Layers');notice.textContent='Imported '+design.objects.length+' editable layers.'+(design.issues.length?' Simplified: '+design.issues.join('; ')+'.':'');
     }catch(err){notice.textContent=err.message}finally{input.disabled=false;input.value=''}
   };
   const formats={'PNG':'Lossless raster with transparency.','JPEG':'Compressed image with a white background.','WebP':'Compressed image with transparency.','SVG':'Vector shapes and type with embedded photos.','PDF':'Single-page document at canvas dimensions.','TIFF':'Uncompressed RGBA for print workflows.','BMP':'Uncompressed 24-bit bitmap with a white background.','Layered PSD':'Editable type, nested folders, layer masks and Photoshop layer styles.','Editable JSON':'Reopen the canvas, editable text, photos, and shapes in MT HUB.'};
@@ -194,6 +258,8 @@ export async function mount(host){
   window.addEventListener('keydown',keys);
   c.on('object:modified',record);c.on('text:editing:exited',record);c.on('path:created',({path})=>{path.layerName='Brush stroke';record()});
   for(const event of ['selection:created','selection:updated','selection:cleared'])c.on(event,()=>{if(!disposed&&!busy)sync()});
-  const observer=new ResizeObserver(fit);observer.observe(q('.designstage'));fit();record();
+  const observer=new ResizeObserver(fit);observer.observe(q('.designstage'));size(1080,1350);
+  try{await commands.template('Alpine journal')}catch(err){notice.textContent=err.message;q('#designName').value='Untitled design';record()}
+  host.inert=false;
   return ()=>{disposed=true;window.removeEventListener('keydown',keys);observer.disconnect();c.dispose()};
 }

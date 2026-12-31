@@ -15,32 +15,53 @@ const titles={Edit:'Layer properties',Looks:'Photo looks',Elements:'Photos & sha
 const button=(cmd,label)=>'<button data-a="'+cmd+'">'+label+'</button>';
 const panel=(name,contents)=>'<section class="tool-panel" data-section="'+name+'" hidden><h2>'+(titles[name]||name)+'</h2>'+contents+'</section>';
 const upload=(id,title,types,multiple='')=>'<label class="filebutton">'+title+'<input id="'+id+'" type="file" accept="'+types+'" '+multiple+'></label>';
-export const templates=['Alpine journal','Editorial cover','Event poster','Sale announcement'];
+export const templates=['Alpine journal','Editorial cover','Event poster','Sale announcement','Ascent cover'];
 export const looks=['Original','Monochrome','Sepia','Vintage','Kodachrome','Technicolor','Polaroid','Brownie','Negative'];
 export function workspace(host){
   const rail=Object.entries(icons).map(([name,path])=>'<button data-panel="'+name+'"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="'+path+'"/></svg>'+name+'</button>').join('');
-  const cards=templates.map((name,i)=>'<button class="template-card" data-template="'+i+'"><span class="cover cover-'+i+'" aria-hidden="true"><b>'+['Altitude','Field notes','After hours','Sale.'][i]+'</b></span>'+name+'</button>').join('');
-  host.innerHTML=`<header class="studio-bar"><h1>Photo Studio</h1><label class="docname"><input id="designName" aria-label="Design name" value="Alpine journal"></label><div class="history">${button('undo','Undo')}${button('redo','Redo')}</div><button class="studio-download" data-open="Export">Download ↓</button></header>
+  const cards=templates.map((name,i)=>'<button class="template-card" data-template="'+i+'"><span class="cover cover-'+i+'" aria-hidden="true"><b>'+['Altitude','Field notes','After hours','Sale.','ASCENT'][i]+'</b></span>'+name+'</button>').join('');
+  host.innerHTML=`<header class="studio-bar"><h1>Photo Studio</h1><label class="docname"><input id="designName" aria-label="Design name" value="Alpine journal"></label><div class="history">${button('undo','Undo')}${button('redo','Redo')}</div><button class="share-open"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 15V3m-5 5 5-5 5 5M5 12H3v9h18v-9h-2"/></svg>Share</button><button class="studio-download" data-open="Export">Download ↓</button></header>
   <div class="studiolayout"><nav class="studio-rail" aria-label="Studio tools">${rail}</nav>
   <aside class="controls">
   ${panel('Templates','<p>Choose a design to add its editable layers.</p><div class="card-grid">'+cards+'</div>')}
   ${panel('Canvas','<label>Canvas preset<select id="preset"></select></label><div class="pair"><label>Width (px)<input id="dw" type="number" min="16" max="4096"></label><label>Height (px)<input id="dh" type="number" min="16" max="4096"></label></div>'+button('resize','Resize canvas')+'<div class="pair"><label>Background<input id="bg" type="color" value="#ffffff"></label><label><input id="transparent" type="checkbox"> Transparent</label></div><div class="row">'+button('grid','Grid')+button('snap','Snap to grid')+'</div><h3>Project</h3><div class="row">'+upload('project','Open project','.json')+upload('psdFile','Open PSD','.psd')+button('blank','New blank design')+button('flatten','Flatten canvas')+'</div>')}
-  ${panel('Elements',upload('images','Import photos','image/png,image/jpeg,image/webp,image/avif,image/gif,image/bmp','multiple')+'<h3>Shapes</h3><div class="shape-grid">'+['rect','circle','triangle','star','hexagon','arrow','diamond','pentagon','burst','chevron'].map((id,i)=>button(id,['Rectangle','Ellipse','Triangle','Star','Hexagon','Arrow','Diamond','Pentagon','Sunburst','Chevron'][i])).join('')+'</div>')}
+  ${panel('Elements',upload('images','Import photos','image/png,image/jpeg,image/webp,image/avif,image/gif,image/bmp','multiple')+'<h3>Shapes</h3><div class="element-tools"><input type="search" id="findShape" placeholder="Find a shape" aria-label="Find a shape"><input id="elementColor" type="color" aria-label="Shape color" value="#fbd43b"></div><div class="shape-grid"></div><p hidden class="shape-empty">No matching shapes.</p>')}
   ${panel('Text','<div class="type-grid">'+button('text','Add text')+button('display','Display title')+button('subtitle','Subtitle')+button('caption','Caption')+button('quote','Pull quote')+'</div>')}
   ${panel('Draw','<label>Brush color<input id="brushColor" type="color" value="#172323"></label><label>Brush width<input id="brushWidth" type="number" min="1" max="160" value="12"></label>'+button('draw','Draw with brush'))}
   ${panel('Edit','<div id="properties"></div>')}
   ${panel('Cleanup','<div id="cleanupTools"></div>')}
   ${panel('Looks','<p id="lookHint"></p><div class="look-grid">'+looks.map((name,i)=>'<button data-look="'+name+'"><span class="look-sample look-'+i+'"></span>'+name+'</button>').join('')+'</div>'+button('enhance','Enhance contrast & color'))}
   ${panel('Palette','<label>Apply color to<select id="colorTarget"><option>Canvas background</option><option>Layer fill</option><option>Brush</option></select></label><label>Custom color<input id="studioColor" type="color" value="#254e51"></label>'+button('useColor','Apply color')+'<h3>Swatches</h3><div class="swatches"></div>'+button('sample','Sample design colors'))}
-  ${panel('Layers','<label>Find layer<input type="search" id="findLayer" placeholder="Name or folder"></label><ul class="layerlist"></ul>')}
+  <div class="stack-slot"></div>
   ${panel('Export','<label>File format<select aria-label="Design export format" id="format"></select></label><label id="qualitywrap" hidden>Image quality<input id="quality" type="range" min="10" max="100" value="94"></label><p class="noteformat"></p><div class="row">'+button('export','Export design')+'<button id="savePSD">Save for Photoshop</button></div>')}
-  </aside><div class="stage"><div class="row toolbar"><button data-open="Edit">Edit layer</button><button data-open="Cleanup" id="cleanPhoto">Clean up</button><button data-open="Looks" id="photoLooks">Looks</button>${upload('replaceImage','Replace photo','image/png,image/jpeg,image/webp,image/avif,image/gif,image/bmp')}${button('duplicate','Duplicate')}${button('delete','Delete layer')}<label><select aria-label="Canvas zoom" id="viewZoom"><option value="1">Fit</option><option value=".5">50% of fit</option><option value="1.5">150% of fit</option><option value="2">200% of fit</option><option value="3">300% of fit</option></select></label></div><div class="designstage"><canvas aria-label="Design canvas"></canvas></div><div class="stage-foot"><span id="artboardInfo"></span><span class="notice" role="status"></span></div></div></div>`;
+  </aside><div class="stage"><div class="row toolbar"><button data-open="Edit">Edit layer</button><button data-open="Cleanup" id="cleanPhoto">Clean up</button><button data-open="Looks" id="photoLooks">Looks</button>${upload('replaceImage','Replace photo','image/png,image/jpeg,image/webp,image/avif,image/gif,image/bmp')}${button('duplicate','Duplicate')}${button('delete','Delete layer')}<label><select aria-label="Canvas zoom" id="viewZoom"><option value="1">Fit</option><option value=".5">50% of fit</option><option value="1.5">150% of fit</option><option value="2">200% of fit</option><option value="3">300% of fit</option></select></label></div><div class="designstage"><canvas aria-label="Design canvas"></canvas></div><div class="stage-foot"><span id="artboardInfo"></span><span class="notice" role="status"></span></div></div>
+  <aside class="stack" aria-label="Layer inspector">
+    <section data-section="Layers" class="tool-panel">
+      <div class="stack-actions"><h2>Layers <span class="stack-count"></span></h2></div>
+      <input type="search" id="findLayer" aria-label="Find layer" placeholder="Find layer or folder">
+      <ul class="layerlist"></ul><p class="stack-empty"></p>
+    </section>
+  </aside></div>`;
+  const media=matchMedia('(min-width: 1100px)');
+  const layers=host.querySelector('[data-section="Layers"]');
+  let current='Templates';
+  function arrange(){
+    host.querySelector(media.matches?'.stack':'.stack-slot').append(layers);
+    show(media.matches&&current==='Layers'?'Edit':current);
+  }
+  media.addEventListener('change',arrange);
+  show.dispose=()=>media.removeEventListener('change',arrange);
   function show(name){
-    for(const node of host.querySelectorAll('[data-section]'))node.hidden=node.dataset.section!==name;
+    if(name==='Layers'&&media.matches){
+      host.querySelector('#findLayer').focus({preventScroll:true});
+      return;
+    }
+    current=name;
+    for(const node of host.querySelectorAll('[data-section]'))node.hidden=node!==layers?node.dataset.section!==name:!media.matches&&name!=='Layers';
     for(const node of host.querySelectorAll('[data-panel]'))node.setAttribute('aria-pressed',String(node.dataset.panel===name));
     host.querySelector('.controls').scrollTop=0;
   }
   for(const button of host.querySelectorAll('[data-panel],[data-open]'))button.onclick=()=>show(button.dataset.panel||button.dataset.open);
-  show('Templates');
+  arrange();
   return show;
 }

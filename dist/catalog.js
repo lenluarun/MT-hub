@@ -1,7 +1,7 @@
 const groups=['All tools','Developer & AI','Media & Design','Business & Finance','Productivity'];
 const mods=[
 ['receipt-builder','Receipt & Bill Generator','Design itemized receipts and invoices with your logo, tax rates, discounts, and payment details.',3,'BILL','<path d="M5 2h14v20l-3-2-4 2-4-2-3 2zM8 7h8M8 11h8m-8 4h4"/>'],
-['photo-studio','Photo & Design Studio','Edit photos, compose layered designs, and export for social, print, or another editor.',2,'DESIGN','<rect x="2" y="3" width="20" height="17" rx="2"/><path d="m3 17 6-7 5 6 3-3 4 4"/><circle cx="16" cy="8" r="2"/>'],
+['photo-studio','Photo & Design Studio','Edit photos, arrange layers, and share a finished image or an editable copy.',2,'DESIGN','<rect x="2" y="3" width="20" height="17" rx="2"/><path d="m3 17 6-7 5 6 3-3 4 4"/><circle cx="16" cy="8" r="2"/>'],
 ['model-comparator','LLM Model Comparator','Compare model responses, speed, and latency across API endpoints.',1,'API','<path d="m7 7-5 5 5 5m10-10 5 5-5 5m-4-13-3 17"/>'],
 ['error-explainer','Stack Trace Explainer','Decode cryptic errors into plain-English causes and practical fixes.',1,'WEB','<rect x="3" y="4" width="18" height="16" rx="2"/><path d="m6 9 3 3-3 3m6 0h5"/>'],
 ['env-vault','Environment Vault','Encrypt and restore project secrets locally with a single passphrase.',1,'LOCAL','<rect x="4" y="10" width="16" height="11" rx="2"/><path d="M8 10V7a4 4 0 0 1 8 0v3m-4 5v2"/>'],

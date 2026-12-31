@@ -1,3 +1,4 @@
+import {lockTransform} from './layers.js';
 import {filters,Gradient,Shadow,Ellipse,Rect,Textbox,FabricImage} from 'fabric';
 import {el} from './common.js';
 import {retouchPanel} from './retouch.js';
@@ -34,7 +35,7 @@ export function inspector(parent,obj,canvas,commit){
     const b=obj.getBoundingRect(),dx=side==='Left'?-b.left:side==='Right'?canvas.width-b.left-b.width:0,dy=side==='Top'?-b.top:side==='Bottom'?canvas.height-b.top-b.height:0;
     obj.set({left:obj.left+dx,top:obj.top+dy});
   });
-  action(row,obj.lockMovementX?'Unlock transform':'Lock transform',()=>{const lock=!obj.lockMovementX;obj.set({lockMovementX:lock,lockMovementY:lock,lockScalingX:lock,lockScalingY:lock,lockRotation:lock,hasControls:!lock})});
+  action(row,obj.lockMovementX?'Unlock transform':'Lock transform',()=>lockTransform(obj));
   const style=section('Outline, shadow & mask');
   field(style,'Outline color','color',obj.stroke||'#202020',v=>obj.set({stroke:v,strokeWidth:obj.strokeWidth||2}));
   field(style,'Outline width','number',obj.stroke?obj.strokeWidth:0,v=>obj.set({stroke:obj.stroke||'#202020',strokeWidth:Math.max(0,v)}),{min:0,max:100});

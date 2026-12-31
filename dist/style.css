@@ -89,3 +89,90 @@ dialog.wide{width:min(1180px,97vw);max-width:97vw;max-height:95svh}.wide .dialog
 .photo .smart-tools strong {width:100%}
 .photo #cleanupTools button {min-height:44px;margin:2px}
 .photo #cleanupTools p {margin:8px 0}
+
+/* Photo Studio · side inspector and sharing */
+.photo .stack{display:none}
+.photo .stack-actions,.photo .element-tools,.photo .share-open,.photo .share-heading,.photo .share-sample,.photo .viewer-bar{display:flex;align-items:center;gap:8px}
+.photo .share-open svg,.photo .layer-icon svg{display:block;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linejoin:round;stroke-linecap:round;width:17px;height:17px}
+.photo .share-open{background:#23252a;color:white;border-color:#23252a}
+.photo .share-open:hover:not(:disabled){background:#42454f}
+.photo .stack-actions{gap:4px;margin-bottom:10px}
+#work .photo .stack-actions h2{flex:1;margin:0;font-size:20px}
+.photo .stack-count{font:600 12px/1 monospace;padding:3px 6px;border-radius:5px;background:#eceeeb;vertical-align:middle}
+#work .photo :is(#findLayer,#findShape){border-color:#d6d8d5;border-radius:7px;font-size:13px;background:#fff;margin:0;padding:10px;min-width:0}
+.photo .layerlist{margin:12px -4px 0;overflow:visible}
+.photo .layerlist li{position:relative;display:flex;align-items:center;padding:4px;border:1px solid transparent;border-bottom-color:#e5e7e4;gap:1px;cursor:grab}
+.photo .layerlist li:hover{background:#f0f1ee}
+.photo .layerlist li.selected{border-color:#dbba32;background:#fff7ce;border-radius:8px}
+.photo .layerlist li[data-drop=before]{box-shadow:0 -3px #2463d6}
+.photo .layerlist li[data-drop=after]{box-shadow:0 3px #2463d6}
+.photo .layerlist button{border:0;padding:0;margin:0;background:none}
+.photo .layerlist .layer-name{order:-1;display:flex;align-items:center;gap:9px;min-width:0;flex:1;padding:4px 1px;cursor:grab}
+.photo .layer-name span,.photo .layer-name small{display:block;white-space:nowrap;text-overflow:ellipsis;overflow:hidden;font-size:13px;min-width:0}
+.photo .layer-name small{font:11px/1.4 Arial;color:#63696c;margin-top:3px}
+.photo .layer-name canvas{flex:none;display:block;width:40px;height:42px;border:1px solid #0001;border-radius:4px;background:repeating-conic-gradient(#bdc1c2 0 25%,#d1d4d5 0 50%) 0 0/10px 10px}
+.photo .muted .layer-name{opacity:.55}
+.photo .layer-icon{display:grid;place-items:center;width:28px;min-height:34px;padding:0;color:#454c51}
+.photo .layer-icon[aria-label^="Lock "]{color:#858987}
+.photo .layer-icon:hover:not(:disabled){background:#0001}
+.photo .cover-4{background:center/cover url(/studio/summit.webp);align-items:start;text-align:center;font:bold 21px Arial;letter-spacing:-1.6px}
+.photo .shape-grid{margin-top:12px;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px}
+.photo .shape-grid button{display:grid;place-items:center;gap:7px;padding:11px 0 8px;font-size:11px}
+.photo .shape-grid svg{height:30px;fill:#30363a}
+#work .photo #elementColor{width:39px;flex:none;margin:0;border-radius:6px}
+.photo .toolbar{flex-wrap:nowrap;overflow:auto;gap:4px;padding:7px}
+.photo .toolbar>*{white-space:nowrap;flex:none}
+.photo .toolbar button,.photo .toolbar .filebutton{font-size:12px;padding:7px}
+.photo .share-dialog{padding:24px;width:min(440px,94vw);border:none;box-shadow:0 24px 70px #15192135;border-radius:16px;margin:auto;color:var(--studio-ink)}
+.photo .share-dialog::backdrop{background:#11172177;backdrop-filter:blur(4px)}
+.photo .share-heading,.photo .viewer-bar{justify-content:space-between}
+#work .photo .share-heading h2{font-size:24px;letter-spacing:-1px;margin:0}
+.photo .share-heading button{font-size:20px;padding:0;width:32px;min-height:32px}
+.photo .share-sample{padding:12px 0 16px;gap:14px;overflow-wrap:anywhere}
+.photo .share-sample img{display:block;width:62px;height:72px;background:#f2f3f2;object-fit:contain;border-radius:5px}
+.photo .share-dialog small{display:block;font:13px/1.4 Arial;color:#585d64;margin-top:3px}
+.photo .share-dialog fieldset{margin:0;padding:0;border:0}
+.photo .share-dialog legend{font-size:13px;font-weight:bold;margin-bottom:5px}
+#work .photo .share-dialog label{display:flex;align-items:center;gap:12px;border-radius:10px;padding:12px;margin:6px 0 0;border:1px solid #dfe1e3;font-size:15px;cursor:pointer}
+#work .photo .share-dialog label:has(input[type=radio]:checked){border-color:#d0aa1c;background:#fff9d9}
+#work .photo .share-dialog input[type=radio]{width:16px;flex:none;margin:0;accent-color:#25292d}
+#work .photo .share-note,.photo .share-status{font-size:13px;line-height:1.45;margin:12px 0;overflow-wrap:anywhere}
+.photo .share-status:empty{display:none}
+#work .photo .share-dialog .hosted{border:0;padding:6px;font-size:13px}
+.photo .make-link{width:100%;min-height:44px}
+.photo .link-result{display:flex;align-items:center;gap:10px}
+.photo .link-result button{flex:none;background:var(--studio-accent)}
+#work .photo .link-result input{min-width:0;margin:0;border-radius:7px;font:12px monospace}
+.photo .link-result a,.photo.viewer a{color:inherit;font-size:14px;text-decoration:underline}
+.photo.viewer{padding:25px;min-height:calc(100svh - 58px);text-align:center;background:#222529;color:white}
+.photo.viewer .viewer-bar{max-width:1000px;margin:auto auto 24px;text-align:left;flex-wrap:wrap;gap:14px;overflow-wrap:anywhere}
+.photo.viewer .viewer-bar span{margin-right:auto;background:#414448;border-radius:6px;font-size:12px;padding:6px 10px}
+.photo.viewer img{max-width:100%;max-height:calc(100svh - 180px);object-fit:contain}
+#work .photo.viewer p{color:#eee}
+@media(min-width:1100px){
+  .photo .studiolayout{grid-template-columns:76px clamp(235px,20vw,295px) minmax(0,1fr) clamp(260px,21vw,320px)}
+  .photo .stack{display:block;overflow:auto;padding:16px 14px;background:var(--studio-paper);border-left:1px solid var(--studio-line)}
+  .photo .designstage{background-color:#e7e9e9}
+  .photo .stage-foot{flex-wrap:wrap}
+}
+@media(min-width:721px) and (max-width:1150px){.photo .stage{order:0}.photo .studiolayout{flex-direction:row}}
+@media(max-width:720px){
+  .photo .share-open svg{display:none}
+  .photo .studio-bar{display:grid;grid-template-columns:auto minmax(0,1fr) auto auto}
+  .photo .studio-bar h1{grid-column:1/3}
+  .photo .studio-bar .history{grid-column:3/5;grid-row:1}
+  #work .photo .docname{grid-column:1/3;grid-row:2;width:100%}
+  .photo .shape-grid{grid-template-columns:repeat(4,minmax(0,1fr))}
+  .photo .layer-icon{width:36px;min-height:40px}
+  .photo .share-dialog{padding:16px}
+}
+.brand .mt-icon{margin-right:6px}@media(max-width:500px){.toolnav .mt-icon{display:none}}
+.photo .isolate{width:min(570px,90vw,78svh);border:none;padding:16px;border-radius:14px;box-shadow:0 28px 80px #070c2040;overflow-wrap:anywhere}
+.photo .isolate::backdrop{background:#121520a8}
+.photo .isolate canvas{width:100%;display:block;margin-top:12px;border-radius:7px;background:repeating-conic-gradient(#95989c 0 25%,#abafb2 0 50%) 0 0/24px 24px}
+.photo .layer-name canvas{background:repeating-conic-gradient(#95989c 0 25%,#abafb2 0 50%) 0 0/12px 12px}
+#work .photo #properties textarea{min-height:64px;resize:vertical}
+@media(max-width:420px){
+  .photo .link-result{flex-wrap:wrap}
+  #work .photo .link-result input{flex-basis:100%}
+}

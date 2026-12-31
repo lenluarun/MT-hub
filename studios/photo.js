@@ -1,9 +1,12 @@
+import {layerInspector} from './layers.js';
+import {elementLibrary,summitLayers} from './elements.js';
+import {shareDialog,openShare} from './sharing.js';
 import {assetBlob,canOpenSmart,convertPhoto,openAsset,updateInstance} from './smart.js';
 import {cleanupEditor} from './cleanup.js';
 import {samplePalette} from './palette.js';
 import {workspace,templates} from './workspace.js';
 import {alpineLayers} from './alpine.js';
-import {Canvas,Textbox,Rect,Ellipse,Triangle,FabricImage,FabricObject,PencilBrush,Polygon} from 'fabric';
+import {Canvas,Textbox,Rect,Ellipse,Triangle,FabricImage,FabricObject,PencilBrush} from 'fabric';
 import {el,picture,readData,save,safeName} from './common.js';
 import {inspector,refreshPixels} from './adjust.js';
 import {encode} from './formats.js';
@@ -13,6 +16,8 @@ const fitSize=n=>Math.max(16,Math.min(4096,Math.round(Number(n)||1080)));
 const textLayer=(text,x,y,width,size,color)=>new Textbox(text,{left:x,top:y,width,fontSize:size,fill:color,fontFamily:'Arial',fontWeight:'bold',layerName:text.slice(0,30)});
 export async function mount(host,embedded=null){
   host.className='studio photo';
+  const shared=!embedded&&location.hash.startsWith('#studio-')?await openShare(host):undefined;
+  if(shared===null)return;
   const show=workspace(host);
   host.inert=true;
   const q=s=>host.querySelector(s),a=k=>q('[data-a="'+k+'"]'),notice=q('.notice'),props=q('#properties');
@@ -55,7 +60,16 @@ export async function mount(host,embedded=null){
   c.freeDrawingBrush=new PencilBrush(c);c.freeDrawingBrush.color=q('#brushColor').value;c.freeDrawingBrush.width=12;
   const active=()=>c.getActiveObject(),snap=()=>({version:1,width,height,psdGroups,name:q('#designName').value,canvas:c.toJSON()});
   const history=[],future=[];
-  function record(){if(busy||disposed)return;const value=JSON.stringify(snap());if(history.at(-1)!==value){history.push(value);if(history.length>26)history.shift();future.length=0}sync()}
+  const renderLayers=layerInspector(host,c,obj=>{
+    toggleDraw(false);c.setActiveObject(obj);c.requestRenderAll();sync();show('Edit');
+  },record);
+  shareDialog(host,c,snap);
+  elementLibrary(host,(name,create)=>{
+    toggleDraw(false);
+    const shape=create(extents()*.3,q('#elementColor').value);
+    c.centerObject(shape);add(shape,name);record();
+  });
+  function record(){if(busy||disposed)return;const value=JSON.stringify(snap());if(history.at(-1)!==value){history.push(value);if(history.length>26)history.shift();future.length=0}sync(active())}
   function fit(){
     const outer=q('.designstage');if(!outer||disposed)return;
     const available=Math.max(70,outer.clientWidth-24),high=Math.max(100,outer.clientHeight-24);
@@ -67,10 +81,23 @@ export async function mount(host,embedded=null){
   function add(obj,name){obj.layerName=name||obj.layerName||obj.type;c.add(obj);c.setActiveObject(obj);c.requestRenderAll()}
   const extents=()=>Math.min(width,height);
   function toggleDraw(on){c.isDrawingMode=on;a('draw').setAttribute('aria-pressed',on);a('draw').textContent=on?'Finish drawing':'Draw with brush'}
-  function sync(){
+  let lookSource;
+  function showLooks(obj){
+    const source=obj?._originalElement;
+    if(!source||source===lookSource)return;
+    lookSource=source;
+    const sample=el('canvas',{width:260,height:144});
+    const scale=Math.max(sample.width/source.width,sample.height/source.height);
+    const w=source.width*scale,h=source.height*scale;
+    sample.getContext('2d').drawImage(source,(260-w)/2,(144-h)/2,w,h);
+    const url=sample.toDataURL('image/webp');
+    for(const tile of host.querySelectorAll('.look-sample'))tile.style.backgroundImage='url('+url+')';
+  }
+  function sync(changed){
     q('#artboardInfo').textContent=width+' × '+height+' px · '+c.getObjects().length+' layers';
     refreshCleanup();
     const editablePhoto=active() instanceof FabricImage&&!active().smart;
+    if(editablePhoto)showLooks(active());
     q('#cleanPhoto').hidden=!editablePhoto;
     q('#lookHint').textContent=editablePhoto?'Apply a look to the selected photo.':'Select a photo layer to apply a look.';
     a('enhance').disabled=!editablePhoto;
@@ -79,16 +106,12 @@ export async function mount(host,embedded=null){
     for(const b of host.querySelectorAll('[data-look]')){b.disabled=!editablePhoto;b.setAttribute('aria-pressed',String(editablePhoto&&(active().adjustments?.look||'Original')===b.dataset.look))}
     a('undo').disabled=history.length<2;a('redo').disabled=!future.length;
     for(const cmd of ['duplicate','delete'])a(cmd).disabled=!active();
-    const list=q('.layerlist');list.replaceChildren();
-    for(const obj of [...c.getObjects()].reverse()){
-      if(!(String(obj.psdFolder||'')+' '+(obj.layerName||obj.type)).toLowerCase().includes(q('#findLayer').value.trim().toLowerCase()))continue;
-      const li=el('li'),b=el('button',{class:active()===obj?'chosen':''},(obj.visible?'':'[Hidden] ')+(obj.psdFolder?obj.psdFolder+' / ':'')+(obj.layerName||obj.type));b.onclick=()=>{toggleDraw(false);c.setActiveObject(obj);c.requestRenderAll();sync();show('Edit')};li.append(b);list.append(li);
-    }
+    renderLayers(changed);
     for(const detail of props.querySelectorAll('details')){const name=detail.querySelector('summary')?.textContent;if(detail.open)expanded.add(name);else expanded.delete(name)}
     props.replaceChildren();const obj=active();if(!obj){props.textContent='Select a layer to edit its properties.';return}
     function control(title,type,value,apply,extra={}){
-      const label=el('label',{},title),input=el(type==='select'?'select':'input',{'aria-label':title});
-      if(type==='select'){input.append(...extra.choices.map(x=>el('option',{},x)))}else{input.type=type;for(const [k,v] of Object.entries(extra))input.setAttribute(k,v)}
+      const label=el('label',{},title),input=el(type==='select'?'select':type==='textarea'?'textarea':'input',{'aria-label':title});
+      if(type==='select'){input.append(...extra.choices.map(x=>el('option',{},x)))}else if(type!=='textarea'){input.type=type;for(const [k,v] of Object.entries(extra))input.setAttribute(k,v)}
       input.value=value;input.onchange=()=>{apply(type==='number'||type==='range'?Number(input.value):input.value);obj.setCoords();c.requestRenderAll();record()};label.append(input);props.append(label);
     }
     if(obj instanceof FabricImage){
@@ -107,7 +130,7 @@ export async function mount(host,embedded=null){
     control('Layer name','text',obj.layerName||obj.type,v=>obj.layerName=v);
     control('Layer folder','text',obj.psdFolder||'',v=>{obj.psdFolder=v.split('/').map(part=>part.trim()).filter(Boolean).join(' / ');obj.psdGroupKey=null});
     if(obj instanceof Textbox){
-      control('Text content','text',obj.text,v=>obj.set('text',v));
+      control('Text content','textarea',obj.text,v=>obj.set('text',v));
       control('Font','select',obj.fontFamily,v=>obj.set('fontFamily',v),{choices:['Arial','Georgia','Verdana','Courier New','Trebuchet MS','Impact','Times New Roman']});
       control('Font size','number',Math.round(obj.fontSize),v=>obj.set('fontSize',Math.max(4,v)),{min:4,max:1000});
       control('Text alignment','select',obj.textAlign,v=>obj.set('textAlign',v),{choices:['left','center','right','justify']});
@@ -121,6 +144,15 @@ export async function mount(host,embedded=null){
     action('Flip X',()=>obj.set('flipX',!obj.flipX));action('Flip Y',()=>obj.set('flipY',!obj.flipY));action('Center',()=>c.centerObject(obj));
     if(obj instanceof Textbox){action('Bold',()=>obj.set('fontWeight',obj.fontWeight==='bold'?'normal':'bold'));action('Italic',()=>obj.set('fontStyle',obj.fontStyle==='italic'?'normal':'italic'))}
     if(obj instanceof FabricImage&&!obj.smart){
+      action('Fill canvas',()=>{
+        const scale=Math.max(width/obj.width,height/obj.height);
+        obj.set({scaleX:scale,scaleY:scale,angle:0,skewX:0,skewY:0});c.centerObject(obj);
+      });
+      action('Reset crop',()=>{
+        const source=obj._originalElement,center=obj.getCenterPoint();
+        obj.set({cropX:0,cropY:0,width:source.naturalWidth||source.width,height:source.naturalHeight||source.height});
+        obj.setPositionByOrigin(center,'center','center');
+      });
       for(const prop of ['Brightness','Contrast','Saturation','Blur']){
         const key=prop.toLowerCase();control(prop,'range',obj.adjustments?.[key]||0,v=>{
           obj.adjustments={...obj.adjustments,[key]:v};refreshPixels(obj);
@@ -150,12 +182,10 @@ export async function mount(host,embedded=null){
       if(!['Textbox','Rect','Ellipse','Triangle','Image','Path','Polygon'].includes(obj.type))throw Error('This project contains an unsupported layer.');
       if(obj.type==='Image'&&!/^data:image\/(png|jpeg|webp|gif|bmp|avif);base64,/i.test(obj.src))throw Error('Project photos must be embedded image files.');
     }
-    busy=true;try{c.discardActiveObject();await c.loadFromJSON(project.canvas);psdGroups=project.psdGroups||[];size(project.width,project.height);q('#designName').value=String(project.name||'Untitled design');q('#transparent').checked=!c.backgroundColor;if(/^#[a-f0-9]{6}$/i.test(c.backgroundColor))q('#bg').value=c.backgroundColor;toggleDraw(false);c.requestRenderAll()}finally{busy=false;sync()}
+    busy=true;try{c.discardActiveObject();await c.loadFromJSON(project.canvas);
+      for(const obj of c.getObjects())if(obj instanceof FabricImage&&obj.adjustments&&!obj.filters.length)refreshPixels(obj);
+      psdGroups=project.psdGroups||[];size(project.width,project.height);q('#designName').value=String(project.name||'Untitled design');q('#transparent').checked=!c.backgroundColor;if(/^#[a-f0-9]{6}$/i.test(c.backgroundColor))q('#bg').value=c.backgroundColor;toggleDraw(false);c.requestRenderAll()}finally{busy=false;sync()}
   }
-  function polygon(name,relative){
-    const size=extents()*.34;add(new Polygon(relative.map(([x,y])=>({x:x*size,y:y*size})),{left:width*.25,top:height*.22,fill:'#4b8e86'}),name);record();
-  }
-  function radial(n,inner){return Array.from({length:n},(_,i)=>{const a=-Math.PI/2+2*Math.PI*i/n,r=i%2?inner:.5;return [.5+r*Math.cos(a),.5+r*Math.sin(a)]})}
   let snapGrid=false;
   function applyLook(look){
     const obj=active();if(!(obj instanceof FabricImage))return;
@@ -194,10 +224,6 @@ export async function mount(host,embedded=null){
     subtitle(){addType('Subtitle',.065,{fontWeight:'normal'})},
     caption(){addType('CAPTION',.032,{charSpacing:150})},
     quote(){addType('Pull quote',.09,{fontFamily:'Georgia',fontStyle:'italic',fontWeight:'normal'})},
-    diamond(){polygon('Diamond',[[.5,0],[1,.5],[.5,1],[0,.5]])},
-    pentagon(){polygon('Pentagon',radial(5,.5))},burst(){polygon('Sunburst',radial(32,.37))},
-    chevron(){polygon('Chevron',[[0,0],[.55,0],[1,.5],[.55,1],[0,1],[.45,.5]])},
-    star(){polygon('Star',radial(10,.22))},hexagon(){polygon('Hexagon',radial(6,.5))},arrow(){polygon('Arrow',[[0,.35],[.6,.35],[.6,.08],[1,.5],[.6,.92],[.6,.65],[0,.65]])},
     grid(){a('grid').setAttribute('aria-pressed',q('.designstage').classList.toggle('grid-on'))},
     snap(){snapGrid=!snapGrid;a('snap').setAttribute('aria-pressed',snapGrid)},
     async flatten(){
@@ -208,15 +234,17 @@ export async function mount(host,embedded=null){
     },
     resize(){size(q('#dw').value,q('#dh').value);record()},
     text(){toggleDraw(false);add(textLayer('Your text',width*.12,height*.15,width*.68,extents()*.09,'#172323'));record();show('Edit')},
-    rect(){add(new Rect({left:width*.15,top:height*.18,width:width*.38,height:height*.22,fill:'#e9bd28'}),'Rectangle');record()},
-    circle(){add(new Ellipse({left:width*.22,top:height*.24,rx:extents()*.16,ry:extents()*.16,fill:'#298475'}),'Ellipse');record()},
-    triangle(){add(new Triangle({left:width*.25,top:height*.25,width:extents()*.32,height:extents()*.32,fill:'#dd7752'}),'Triangle');record()},
     draw(){toggleDraw(!c.isDrawingMode)},
     delete(){if(active()){c.remove(active());c.discardActiveObject();c.requestRenderAll();record()}},
     async duplicate(){if(active()){const copy=await active().clone();copy.set({left:copy.left+16,top:copy.top+16});add(copy,(copy.layerName||copy.type)+' copy');record()}},
     async undo(){if(history.length<2)return;const prev=history.at(-2);await restore(JSON.parse(prev));future.push(history.pop());sync()},
     async redo(){if(!future.length)return;const next=future.at(-1);await restore(JSON.parse(next));history.push(future.pop());sync()},
     async template(choice){
+      if(choice==='Ascent cover'){
+        const items=await summitLayers(width,height);
+        if(!c.size()&&q('#designName').value==='Untitled design')q('#designName').value=choice;
+        c.add(...items);c.setActiveObject(items[0]);c.requestRenderAll();record();return;
+      }
       if(choice==='Alpine journal'){
         const items=await alpineLayers(width,height);c.add(...items);c.setActiveObject(items[3]);c.requestRenderAll();record();return;
       }
@@ -269,6 +297,12 @@ export async function mount(host,embedded=null){
       obj.applyFilters();obj.setCoords();c.requestRenderAll();record();notice.textContent='Photo replaced.';
     }catch(err){notice.textContent=err.message}finally{input.value='';host.inert=false}
   };
+  function paste(event){
+    if(host.hidden||host.inert||busy||active()?.isEditing||document.querySelector('dialog[open]')||event.target.closest('input,textarea,[contenteditable=true]'))return;
+    const photos=Array.from(event.clipboardData?.files||[]).filter(file=>file.type.startsWith('image/'));
+    if(photos.length){event.preventDefault();addImages(photos)}
+  }
+  window.addEventListener('paste',paste);
   q('#images').onchange=async e=>{await addImages(e.target.files);e.target.value=''};
   const stage=q('.designstage');stage.addEventListener('dragover',e=>e.preventDefault());stage.addEventListener('drop',e=>{e.preventDefault();addImages(e.dataTransfer.files)});
   q('#project').onchange=async e=>{try{if(!e.target.files[0])return;await restore(JSON.parse(await e.target.files[0].text()));record();notice.textContent='Project opened.'}catch(err){notice.textContent=err.message}finally{e.target.value=''}};
@@ -291,11 +325,11 @@ export async function mount(host,embedded=null){
   for(const name of Object.keys(formats))q('#format').append(el('option',{},name));
   q('#savePSD').onclick=()=>{q('#format').value='Layered PSD';q('#format').onchange();a('export').click()};
   q('#format').onchange=()=>{q('.noteformat').textContent=formats[q('#format').value];q('#qualitywrap').hidden=!['JPEG','WebP'].includes(q('#format').value)};q('#format').onchange();
-  q('#findLayer').oninput=sync;
+
   q('#viewZoom').onchange=e=>{zoom=Number(e.target.value);fit()};
   c.on('object:moving',({target})=>{if(snapGrid&&target){target.set({left:Math.round(target.left/20)*20,top:Math.round(target.top/20)*20})}});
   function keys(event){
-    if(host.hidden||host.inert||event.target.closest('input,select,textarea,[contenteditable=true]')||active()?.isEditing||busy)return;
+    if(host.hidden||host.inert||document.querySelector("dialog[open]")||event.target.closest('input,select,textarea,[contenteditable=true]')||active()?.isEditing||busy)return;
     const mod=event.ctrlKey||event.metaKey,k=event.key.toLowerCase();
     const cmd=mod&&k==='z'?(event.shiftKey?'redo':'undo'):mod&&k==='y'?'redo':mod&&k==='d'?'duplicate':k==='delete'||k==='backspace'?'delete':null;
     if(cmd){event.preventDefault();if(!a(cmd).disabled)a(cmd).click();return}
@@ -324,8 +358,13 @@ export async function mount(host,embedded=null){
         }catch(error){notice.textContent=error.message;host.inert=false}
       };
       cancel.onclick=embedded.back;c.requestRenderAll();record();show('Layers');
+    }else if(shared){
+      await restore(shared);record();
+      const top=c.getObjects().findLast(obj=>obj.visible);
+      if(top)c.setActiveObject(top);
+      show('Edit');notice.textContent='Editing a separate copy. The original stays unchanged.';
     }else await commands.template('Alpine journal');
   }catch(err){notice.textContent=err.message;q('#designName').value='Untitled design';record()}
   host.inert=false;
-  return ()=>{disposed=true;closeCleanup?.();window.removeEventListener('keydown',keys);observer.disconnect();c.dispose()};
+  return ()=>{disposed=true;show.dispose();window.removeEventListener('paste',paste);closeCleanup?.();window.removeEventListener('keydown',keys);observer.disconnect();c.dispose()};
 }

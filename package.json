@@ -4,7 +4,7 @@
   "description": "A LENLU GROUPS digital product for developer, media, document and research workflows.",
   "scripts": {
     "build": "node scripts/build.mjs",
-    "start": "python3 -m http.server 3000 --directory dist"
+    "start": "node scripts/serve.mjs"
   },
   "keywords": [],
   "author": "Arunesh",

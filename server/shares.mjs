@@ -5,7 +5,7 @@ export async function onRequest({request,env}){
   const store=env.PHOTO_SHARES;
   const url=new URL(request.url);
   const fail=status=>new Response(null,{headers,status});
-  if(!store)return fail(404);
+  if(!store)return request.method==='GET'&&!url.searchParams.has('id')?Response.json({version:0},{headers}):fail(404);
   if(request.method==='GET'){
     if(!url.searchParams.has('id'))return Response.json({version:1,temporary:!!env.LOCAL},{headers});
     const id=url.searchParams.get('id');

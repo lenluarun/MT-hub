@@ -1,5 +1,6 @@
 import {el,safeName} from './common.js';
-import {portableProject} from './share-project.js';
+import {renderPage} from './publish.js';
+import {portableDocument} from './share-project.js';
 
 const api='/api/photo',maxLink=1500000,maxFile=8*1024*1024,maxJSON=24*1024*1024;
 const tooLarge='This design is too large for a link. Download an image or editable JSON instead.';
@@ -65,16 +66,40 @@ export async function openShare(host){
   host.textContent='Opening shared design…';
   try{
     const data=await unpack();
-    if(data.mode==='editor')return portableProject(data.project);
-    if(data.mode!=='viewer'||typeof data.image!=='string'||!/^data:image\/(webp|png);base64,[a-z0-9+/=]+$/i.test(data.image))throw Error();
-    const img=el('img',{src:data.image,alt:'Shared artwork'});
+    if(data.mode==='editor')return portableDocument(data.project);
+    const images=data.images??[data.image];
+    if(data.mode!=='viewer'||!Array.isArray(images)||!images.length||images.length>50||
+       images.some(src=>typeof src!=='string'||!/^data:image\/(webp|png);base64,[a-z0-9+/=]+$/i.test(src)))throw Error();
+    const img=el('img',{src:images[0],alt:'Shared artwork'});
     await img.decode();
     const title=String(data.name||'Shared photo').slice(0,160);
-    const link=el('a',{download:safeName(title)+(data.image.startsWith('data:image/png')?'.png':'.webp'),href:data.image},'Download image');
+    const link=el('a',{},'Download image');
     host.classList.add('viewer');
     const bar=el('div',{class:'viewer-bar'});
     bar.append(el('strong',{},title),el('span',{},'View only'),link);
     host.replaceChildren(bar,img);
+    const counter=el('span',{'aria-live':'polite'});
+    let index=0;
+    function display(i){
+      index=(i+images.length)%images.length;
+      img.src=images[index];
+      img.alt=title+' · page '+(index+1);
+      counter.textContent=(index+1)+' / '+images.length;
+      link.href=img.src;
+      link.download=safeName(title)+(images.length>1?'-'+(index+1):'')+(img.src.startsWith('data:image/png')?'.png':'.webp');
+    }
+    if(images.length>1){
+      const controls=el('div',{class:'viewer-pages'});
+      const prev=el('button',{},'Previous'),next=el('button',{},'Next');
+      prev.onclick=()=>display(index-1);next.onclick=()=>display(index+1);
+      controls.append(prev,counter,next);host.insertBefore(controls,img);
+      document.addEventListener('keydown',event=>{
+        if(document.querySelector('dialog[open]'))return;
+        if(event.key==='ArrowLeft')prev.click();
+        if(event.key==='ArrowRight')next.click();
+      });
+    }
+    display(0);
   }catch{
     host.classList.add('viewer');
     host.replaceChildren(el('h2',{},'Unable to open this link'),el('p',{},'It may have expired or been cut short. For a new link, try again in a minute.'),el('a',{href:location.pathname},'Open Photo Studio'));
@@ -82,19 +107,20 @@ export async function openShare(host){
   return null;
 }
 
-function viewerImage(canvas,hosted){
+function viewerImage(canvas,hosted,count=1){
   const limit=hosted?maxFile-1024:Math.floor(maxLink*.72);
   for(const [multiplier,quality] of [[1,.93],[1,.81],[.8,.78],[.6,.76],[.4,.72],[.25,.7]]){
     const image=canvas.toDataURL({format:'webp',multiplier,quality});
-    if(image.length*.75<limit)return {image,multiplier};
+    if(image.length*.75<limit/count)return {image,multiplier};
   }
   throw Error(tooLarge);
 }
 
-export function shareDialog(host,canvas,snapshot){
+export function shareDialog(host,canvas,snapshot,book){
   const dialog=el('dialog',{class:'share-dialog','aria-labelledby':'share-title'});
   dialog.innerHTML=`<div class="share-heading"><h2 id="share-title">Share design</h2><button aria-label="Close sharing">×</button></div>
     <div class="share-sample"><img alt="Design preview"><div><strong></strong><small></small></div></div>
+    <label class="scope" hidden><input type="checkbox"><span>Include all pages</span></label>
     <fieldset><legend>Anyone with the link</legend>
       <label><input type="radio" name="access" value="viewer" checked><span>Viewer<small>View and download the finished image only.</small></span></label>
       <label><input type="radio" name="access" value="editor"><span>Editor<small>Edit a separate copy, including hidden layers and original photos.</small></span></label>
@@ -123,7 +149,10 @@ export function shareDialog(host,canvas,snapshot){
     q('input[value=viewer]').checked=true;
     q('.hosted').hidden=true;
     q('strong').textContent=name||'Untitled design';
-    q('small').textContent=width+' × '+height+' px';
+    q('small').textContent=width+' × '+height+' px'+(book.count>1?' · Page '+(book.current+1):'');
+    q('.scope').hidden=book.count<2;
+    q('.scope input').checked=false;
+    q('.scope span').textContent='Include all '+book.count+' pages';
     q('img').src=canvas.toDataURL({format:'webp',multiplier:180/Math.max(width,height)});
     reset();dialog.showModal();
     if(crypto.subtle)try{
@@ -137,22 +166,38 @@ export function shareDialog(host,canvas,snapshot){
   };
   make.onclick=async()=>{
     const current=generation;
+    q('.scope input').disabled=true;
     make.disabled=true;q('fieldset').disabled=true;q('.hosted input').disabled=true;
     status.textContent='Preparing link…';
     try{
-      const access=mode(),project=snapshot();
-      const preview=access==='viewer'?viewerImage(canvas,hosted()):null;
-      const payload=preview?{mode:access,name:project.name,image:preview.image}
-        :{mode:access,project:portableProject(project)};
+      const access=mode(),all=q('.scope input').checked,project=all?book.documentData():snapshot();
+      let payload,scaled=false;
+      if(access==='editor')payload={mode:access,project:portableDocument(project)};
+      else if(all){
+        const images=[];
+        for(const page of project.pages){
+          if(current!==generation)return;
+          status.textContent='Preparing page '+(images.length+1)+' of '+project.pages.length+'…';
+          const preview=await renderPage(page,board=>viewerImage(board,hosted(),project.pages.length));
+          images.push(preview.image);
+          scaled||=preview.multiplier<1;
+        }
+        payload={mode:access,name:project.name,images};
+      }else{
+        const preview=viewerImage(canvas,hosted());
+        scaled=preview.multiplier<1;
+        payload={mode:access,name:project.name,image:preview.image};
+      }
+      if(current!==generation)return;
       const link=await makeLink(payload,hosted());
       if(current!==generation)return;
       q('.send-link').hidden=!navigator.share||!navigator.canShare?.({url:link});
       q('.link-result input').value=link;q('.link-result a').href=link;
       make.hidden=true;result.hidden=false;
       status.textContent=hosted()?'Link ready. Share it only with people you trust.':'Copy the entire link ('+link.length.toLocaleString()+' characters).';
-      if(preview?.multiplier<1)status.textContent+=' Image scaled to '+Math.round(preview.multiplier*100)+'% to fit.';
+      if(scaled)status.textContent+=' Images were scaled to fit the link.';
     }catch(err){if(current===generation)status.textContent=err.message||'Could not make a link.'}
-    finally{make.disabled=false;q('fieldset').disabled=false;q('.hosted input').disabled=false}
+    finally{q('.scope input').disabled=false;make.disabled=false;q('fieldset').disabled=false;q('.hosted input').disabled=false}
   };
   q('.send-link').onclick=async()=>{
     try{await navigator.share({title:q('strong').textContent,url:q('.link-result input').value})}

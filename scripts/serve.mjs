@@ -7,7 +7,7 @@ import {extname,resolve,sep} from 'node:path';
 import {onRequest} from '../server/shares.mjs';
 
 const root=await realpath(fileURLToPath(new URL('../dist',import.meta.url)));
-const types={'.html':'text/html; charset=utf-8','.css':'text/css','.js':'text/javascript','.mjs':'text/javascript','.json':'application/json','.svg':'image/svg+xml','.webp':'image/webp','.png':'image/png','.wasm':'application/wasm'};
+const types={'.html':'text/html; charset=utf-8','.css':'text/css','.js':'text/javascript','.mjs':'text/javascript','.json':'application/json','.svg':'image/svg+xml','.webp':'image/webp','.png':'image/png','.wasm':'application/wasm','.mp4':'video/mp4','.vtt':'text/vtt','.jpg':'image/jpeg'};
 const files=new Map();
 const storage={
   async get(key){return files.get(key)||null},

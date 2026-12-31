@@ -1,3 +1,4 @@
+import {createBook,validatePage} from './book.js';
 import {layerInspector} from './layers.js';
 import {elementLibrary,summitLayers} from './elements.js';
 import {shareDialog,openShare} from './sharing.js';
@@ -59,17 +60,17 @@ export async function mount(host,embedded=null){
   const c=new Canvas(q('canvas'),{width,height,backgroundColor:'#ffffff',preserveObjectStacking:true,enableRetinaScaling:false,selection:false});
   c.freeDrawingBrush=new PencilBrush(c);c.freeDrawingBrush.color=q('#brushColor').value;c.freeDrawingBrush.width=12;
   const active=()=>c.getActiveObject(),snap=()=>({version:1,width,height,psdGroups,name:q('#designName').value,canvas:c.toJSON()});
-  const history=[],future=[];
+  const book=createBook(host,c,{snapshot:snap,restore,sync,embedded});
   const renderLayers=layerInspector(host,c,obj=>{
     toggleDraw(false);c.setActiveObject(obj);c.requestRenderAll();sync();show('Edit');
   },record);
-  shareDialog(host,c,snap);
+  shareDialog(host,c,snap,book);
   elementLibrary(host,(name,create)=>{
     toggleDraw(false);
     const shape=create(extents()*.3,q('#elementColor').value);
     c.centerObject(shape);add(shape,name);record();
   });
-  function record(){if(busy||disposed)return;const value=JSON.stringify(snap());if(history.at(-1)!==value){history.push(value);if(history.length>26)history.shift();future.length=0}sync(active())}
+  function record(){if(busy||disposed)return;book.capture();sync(active())}
   function fit(){
     const outer=q('.designstage');if(!outer||disposed)return;
     const available=Math.max(70,outer.clientWidth-24),high=Math.max(100,outer.clientHeight-24);
@@ -94,6 +95,8 @@ export async function mount(host,embedded=null){
     for(const tile of host.querySelectorAll('.look-sample'))tile.style.backgroundImage='url('+url+')';
   }
   function sync(changed){
+    a('undo').disabled=!book.canUndo;
+    a('redo').disabled=!book.canRedo;
     q('#artboardInfo').textContent=width+' × '+height+' px · '+c.getObjects().length+' layers';
     refreshCleanup();
     const editablePhoto=active() instanceof FabricImage&&!active().smart;
@@ -104,7 +107,7 @@ export async function mount(host,embedded=null){
     q('#replaceImage').closest('label').hidden=!editablePhoto;
     q('#photoLooks').hidden=!editablePhoto;
     for(const b of host.querySelectorAll('[data-look]')){b.disabled=!editablePhoto;b.setAttribute('aria-pressed',String(editablePhoto&&(active().adjustments?.look||'Original')===b.dataset.look))}
-    a('undo').disabled=history.length<2;a('redo').disabled=!future.length;
+
     for(const cmd of ['duplicate','delete'])a(cmd).disabled=!active();
     renderLayers(changed);
     for(const detail of props.querySelectorAll('details')){const name=detail.querySelector('summary')?.textContent;if(detail.open)expanded.add(name);else expanded.delete(name)}
@@ -177,11 +180,7 @@ export async function mount(host,embedded=null){
     for(const detail of props.querySelectorAll('details'))detail.open=expanded.has(detail.querySelector('summary').textContent);
   }
   async function restore(project){
-    if(project.version!==1||!Number.isInteger(project.width)||!Number.isInteger(project.height)||project.width<16||project.width>4096||project.height<16||project.height>4096||!Array.isArray(project.canvas?.objects))throw Error('Choose a valid MT HUB design project.');
-    for(const obj of project.canvas.objects){
-      if(!['Textbox','Rect','Ellipse','Triangle','Image','Path','Polygon'].includes(obj.type))throw Error('This project contains an unsupported layer.');
-      if(obj.type==='Image'&&!/^data:image\/(png|jpeg|webp|gif|bmp|avif);base64,/i.test(obj.src))throw Error('Project photos must be embedded image files.');
-    }
+    validatePage(project);
     busy=true;try{c.discardActiveObject();await c.loadFromJSON(project.canvas);
       for(const obj of c.getObjects())if(obj instanceof FabricImage&&obj.adjustments&&!obj.filters.length)refreshPixels(obj);
       psdGroups=project.psdGroups||[];size(project.width,project.height);q('#designName').value=String(project.name||'Untitled design');q('#transparent').checked=!c.backgroundColor;if(/^#[a-f0-9]{6}$/i.test(c.backgroundColor))q('#bg').value=c.backgroundColor;toggleDraw(false);c.requestRenderAll()}finally{busy=false;sync()}
@@ -218,7 +217,7 @@ export async function mount(host,embedded=null){
   const commands={
     useColor(){useColor(q('#studioColor').value)},
     sample(){c.renderAll();const colors=samplePalette(c.lowerCanvasEl);if(colors.length){swatches(colors);notice.textContent='Choose a sampled color to apply it.'}else notice.textContent='Add visible artwork to sample its colors.'},
-    blank(){c.clear();psdGroups=[];c.backgroundColor='#ffffff';q('#transparent').checked=false;q('#bg').value='#ffffff';q('#designName').value='Untitled design';size(1080,1080);record()},
+    blank(){book.reset();c.clear();psdGroups=[];c.backgroundColor='#ffffff';q('#transparent').checked=false;q('#bg').value='#ffffff';q('#designName').value='Untitled design';size(1080,1080);record()},
     enhance(){applyLook({contrast:12,saturation:10,vibrance:8,sharpen:12})},
     display(){addType('Display title',.14,{fontFamily:'Georgia',fontWeight:'normal'})},
     subtitle(){addType('Subtitle',.065,{fontWeight:'normal'})},
@@ -226,6 +225,15 @@ export async function mount(host,embedded=null){
     quote(){addType('Pull quote',.09,{fontFamily:'Georgia',fontStyle:'italic',fontWeight:'normal'})},
     grid(){a('grid').setAttribute('aria-pressed',q('.designstage').classList.toggle('grid-on'))},
     snap(){snapGrid=!snapGrid;a('snap').setAttribute('aria-pressed',snapGrid)},
+    async qr(){
+      const value=q('#qrContent').value.trim();
+      if(!value)throw Error('Enter a link or some text for the QR code.');
+      const qr=(await import('qrcode')).default;
+      const src=await qr.toDataURL(value,{width:1024,margin:4,errorCorrectionLevel:'M'});
+      const image=await FabricImage.fromURL(src);
+      image.scaleToWidth(extents()*.32);
+      c.centerObject(image);add(image,'QR code');record();show('Edit');
+    },
     async flatten(){
       if(!c.getObjects().length)return;
       c.discardActiveObject();c.renderAll();
@@ -237,8 +245,8 @@ export async function mount(host,embedded=null){
     draw(){toggleDraw(!c.isDrawingMode)},
     delete(){if(active()){c.remove(active());c.discardActiveObject();c.requestRenderAll();record()}},
     async duplicate(){if(active()){const copy=await active().clone();copy.set({left:copy.left+16,top:copy.top+16});add(copy,(copy.layerName||copy.type)+' copy');record()}},
-    async undo(){if(history.length<2)return;const prev=history.at(-2);await restore(JSON.parse(prev));future.push(history.pop());sync()},
-    async redo(){if(!future.length)return;const next=future.at(-1);await restore(JSON.parse(next));history.push(future.pop());sync()},
+    async undo(){host.inert=true;try{await book.undo()}finally{host.inert=false}},
+    async redo(){host.inert=true;try{await book.redo()}finally{host.inert=false}},
     async template(choice){
       if(choice==='Ascent cover'){
         const items=await summitLayers(width,height);
@@ -259,7 +267,7 @@ export async function mount(host,embedded=null){
     },
     async export(){
       const format=q('#format').value;
-      c.discardActiveObject();c.renderAll();const project=snap(),canvas=c.toCanvasElement(1);
+      c.discardActiveObject();c.renderAll();const project=format==='Editable JSON'?book.documentData():snap(),canvas=c.toCanvasElement(1);
       const [blob,ext]=await encode(format,canvas,c,project,Number(q('#quality').value)/100);
       save(blob,safeName(project.name)+'.'+ext);notice.textContent='Exported '+format+'.';
     }
@@ -305,7 +313,7 @@ export async function mount(host,embedded=null){
   window.addEventListener('paste',paste);
   q('#images').onchange=async e=>{await addImages(e.target.files);e.target.value=''};
   const stage=q('.designstage');stage.addEventListener('dragover',e=>e.preventDefault());stage.addEventListener('drop',e=>{e.preventDefault();addImages(e.dataTransfer.files)});
-  q('#project').onchange=async e=>{try{if(!e.target.files[0])return;await restore(JSON.parse(await e.target.files[0].text()));record();notice.textContent='Project opened.'}catch(err){notice.textContent=err.message}finally{e.target.value=''}};
+  q('#project').onchange=async e=>{try{if(!e.target.files[0])return;host.inert=true;await book.open(JSON.parse(await e.target.files[0].text()));notice.textContent='Project opened.'}catch(err){notice.textContent=err.message}finally{host.inert=false;e.target.value=''}};
   q('#psdFile').onchange=async e=>{
     const file=e.target.files[0];if(!file)return;
     const input=e.target;input.disabled=true;notice.textContent='Reading Photoshop layers…';
@@ -314,7 +322,7 @@ export async function mount(host,embedded=null){
       const design=await importPsd(file);
       busy=true;
       try{
-        c.discardActiveObject();c.clear();psdGroups=design.groups||[];size(design.width,design.height);toggleDraw(false);
+        book.reset();c.discardActiveObject();c.clear();psdGroups=design.groups||[];size(design.width,design.height);toggleDraw(false);
         q('#transparent').checked=true;q('#designName').value=file.name.replace(/\.psd$/i,'');
         c.add(...design.objects);c.setActiveObject(design.objects.findLast(obj=>obj.visible)||design.objects.at(-1));c.requestRenderAll();
       }finally{busy=false}
@@ -331,6 +339,7 @@ export async function mount(host,embedded=null){
   function keys(event){
     if(host.hidden||host.inert||document.querySelector("dialog[open]")||event.target.closest('input,select,textarea,[contenteditable=true]')||active()?.isEditing||busy)return;
     const mod=event.ctrlKey||event.metaKey,k=event.key.toLowerCase();
+    if(mod&&k==='s'&&!embedded){event.preventDefault();book.save();return}
     const cmd=mod&&k==='z'?(event.shiftKey?'redo':'undo'):mod&&k==='y'?'redo':mod&&k==='d'?'duplicate':k==='delete'||k==='backspace'?'delete':null;
     if(cmd){event.preventDefault();if(!a(cmd).disabled)a(cmd).click();return}
     const directions={ArrowLeft:[-1,0],ArrowRight:[1,0],ArrowUp:[0,-1],ArrowDown:[0,1]},dir=directions[event.key],obj=active();
@@ -359,12 +368,15 @@ export async function mount(host,embedded=null){
       };
       cancel.onclick=embedded.back;c.requestRenderAll();record();show('Layers');
     }else if(shared){
-      await restore(shared);record();
+      await book.open(shared,true);
       const top=c.getObjects().findLast(obj=>obj.visible);
       if(top)c.setActiveObject(top);
       show('Edit');notice.textContent='Editing a separate copy. The original stays unchanged.';
+    }else if(new URLSearchParams(location.search).get('template')==='ascent'){
+      q('#designName').value='Ascent cover';
+      await commands.template('Ascent cover');
     }else await commands.template('Alpine journal');
   }catch(err){notice.textContent=err.message;q('#designName').value='Untitled design';record()}
   host.inert=false;
-  return ()=>{disposed=true;show.dispose();window.removeEventListener('paste',paste);closeCleanup?.();window.removeEventListener('keydown',keys);observer.disconnect();c.dispose()};
+  return ()=>{disposed=true;book.dispose();show.dispose();window.removeEventListener('paste',paste);closeCleanup?.();window.removeEventListener('keydown',keys);observer.disconnect();c.dispose()};
 }

@@ -14,6 +14,10 @@ npm start
 
 Open http://localhost:3000. The committed dist directory can also be served directly. The build generates individual /tools/ routes for static hosts.
 
+## What’s new in 2.0
+
+Press **Ctrl + K** or **⌘ + K** to search all 17 tools. Use the arrow keys and Enter to open a result. The switcher keeps recent tool names in this browser. Use **Clear** in the switcher to remove them. The home page includes a captioned 40-second demo that loads on demand. Choose **Open Photo Studio** to start with the Ascent cover.
+
 ## Processing
 
 Media, vaults, spreadsheets and contracts are processed in the browser. Model comparison sends prompts to the endpoints entered by the user. Webhook replay sends an explicit POST to a local destination. Those services must permit the browser origin through CORS. Bookmarks, lecture notes and applications use browser local storage. Clearing site data removes those records.
@@ -31,9 +35,10 @@ python3 tests/browser.py
 python3 tests/studios.py
 python3 tests/photo_cleanup.py
 python3 tests/photo_sharing.py
+python3 tests/photo_pages.py
 ~~~
 
-To use a system Chromium installation, set CHROMIUM_BIN to its executable path. The receipt image fixture uses the DejaVu Sans font.
+To use a system Chromium installation, set CHROMIUM_BIN to its executable path. The receipt image fixture uses the DejaVu Sans font. The publishing test uses ffprobe when available to check video dimensions and duration.
 
 ## Receipt and design workspaces
 
@@ -49,18 +54,31 @@ Open **Color grading & retouching** on a photo layer to erase or restore pixels,
 
 Open PSD imports individual layers from standard PSD files up to 4096 pixels per side. Nested folders become paths in the layer list. Simple text imports as editable type. Pixel layers and available rendered previews import as separate images. Photoshop-specific adjustment settings and group compositing can differ. A flattened file opens as one background layer. Use **Save for Photoshop** for a PSD with native text, folders, masks, supported effects, visibility, opacity and blend modes. Shapes, brushwork and browser photo filters export as raster layer content. Use **Find layer** to filter the inspector and **Layer folder** to organize layers into nested paths. JSON is the editable native project format.
 
+## Multi-page projects
+
+Use the strip below the canvas to add, duplicate, reorder and delete pages. Click a thumbnail to switch pages. Each page has its own dimensions and layers. Undo and redo include page changes. Projects support up to 50 pages, subject to browser memory.
+
+**Projects** lists drafts and saved copies in this browser. Autosave starts when you edit a design and keeps the full editable contents, including original images and hidden layers, in IndexedDB. On a shared device, turn off **Autosave drafts** in Projects and delete any existing local copies you want to remove. Press **Ctrl + S** or **⌘ + S** to save a separate copy. Browser storage can fill up or be cleared. Back up your project using **Download → Editable JSON** and reopen it via **Canvas → Open project**. Single-page exports keep the original JSON format. Multi-page JSON uses version 2.
+
+- Choose **Present** to view pages with arrow keys or timed playback.
+- Under **Download**, choose **Multi-page PDF** or **PNG bundle (ZIP)** for a complete set in page order. PSD and ordinary image exports use only the current page.
+- For a silent slideshow, choose a frame shape, seconds per page and a fade, slide, wipe or cut. **Export video** uses WebCodecs over HTTPS or localhost to write H.264 MP4 or VP9 WebM at 24 fps. Pages fit inside the frame without cropping. The encoder loads on demand. Video encoding requires a supported browser and enough free memory for the completed file.
+- Under **Elements → QR code**, enter a URL or text to insert a movable image layer. Check the code with a phone before printing.
+
+The video module uses [Mediabunny](https://github.com/Vanilagy/mediabunny) under the [Mozilla Public License 2.0](https://mozilla.org/MPL/2.0/). Its exact source package is pinned in package-lock.json.
+
 ## Photo Studio layers and links
 
 On screens at least 1100 px wide, **Layers** stays beside the canvas. On smaller screens, open **Layers** from the tool rail. Use the magnifier to inspect the selected layer, drag a row or use the arrows to change its position, and use the eye and padlock to change visibility or lock canvas transforms. A transform lock still allows edits in the inspector.
 
 Choose **Elements** for 24 searchable shapes and a color picker, or paste a photo from your clipboard. **Edit layer** includes **Fill canvas** and **Reset crop**. The **Ascent cover** template uses an AI-generated alpine portrait and seven editable layers. Templates add layers to the current canvas. Start a blank document first for a clean cover.
 
-Open **Share**, choose the recipient's access, then select **Create link** and **Copy link**. Each link is a snapshot. Anyone with the link can forward it.
+Open **Share** and optionally select **Include all pages**. Otherwise only the current page is shared. Choose the recipient's access, then select **Create link** and **Copy link**. Each link is a snapshot. Anyone with the link can forward it.
 
-- **Viewer** includes only the rendered image and design name. The recipient can download the image. Large images may be compressed or scaled to fit.
+- **Viewer** includes only rendered images and the design name. The recipient can navigate between pages and download individual images. Large images may be compressed or scaled to fit.
 - **Editor** creates an independent copy, including original photos, crops and hidden layers. Do not share private source material this way. Smart objects become image layers. For the full project, use **Export → Editable JSON**. Changes to either copy do not sync.
 
-On a static host, links encode the compressed snapshot in the URL fragment. These links have no built-in expiry and can be too long for some apps. The limit is 1.5 million characters. For short links, the browser encrypts the snapshot with a new AES-GCM key and sends the encrypted bytes to the same site's `/api/photo` endpoint. The key stays in the link fragment. Short links require HTTPS or localhost, and allow up to 8 MiB of encrypted data. Both modes limit projects to 250 layers and 24 MiB of uncompressed JSON.
+On a static host, links encode the compressed snapshot in the URL fragment. These links have no built-in expiry and can be too long for some apps. The limit is 1.5 million characters. For short links, the browser encrypts the snapshot with a new AES-GCM key and sends the encrypted bytes to the same site's `/api/photo` endpoint. The key stays in the link fragment. Short links require HTTPS or localhost, and allow up to 8 MiB of encrypted data. Both modes limit snapshots to 24 MiB of uncompressed JSON. Editor links allow up to 250 layers per page.
 
 `npm start` serves the built site with a temporary in-memory version of that endpoint. Local short links expire on restart or after seven days, whichever comes first. Localhost links are only useful on the same computer. Set `PORT` to change the port or `PUBLIC_ORIGIN` to specify the HTTPS origin behind a reverse proxy. The development server is for testing.
 

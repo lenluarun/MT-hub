@@ -64,3 +64,9 @@ export function portableProject(project){
   return {version:1,width:project.width,height:project.height,name:project.name.slice(0,160),
     canvas:{background:color(project.canvas.background)?project.canvas.background:'',objects:project.canvas.objects.map(obj=>layer(obj))}};
 }
+
+export function portableDocument(project){
+  if(project?.version!==2)return portableProject(project);
+  check(typeof project.name==='string'&&Array.isArray(project.pages)&&project.pages.length>0&&project.pages.length<=50);
+  return {version:2,name:project.name.slice(0,160),current:project.current,pages:project.pages.map(portableProject)};
+}

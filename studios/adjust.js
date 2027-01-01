@@ -3,7 +3,7 @@ import {filters,Gradient,Shadow,Ellipse,Rect,Textbox,FabricImage} from 'fabric';
 import {el} from './common.js';
 import {retouchPanel} from './retouch.js';
 
-const looks={Original:null,Monochrome:'Grayscale',Sepia:'Sepia',Negative:'Invert',Vintage:'Vintage',Kodachrome:'Kodachrome',Technicolor:'Technicolor',Polaroid:'Polaroid',Brownie:'Brownie'};
+import {looks,lookFilter} from './finishes.js';
 export const blendModes=['source-over','multiply','screen','overlay','darken','lighten','color-dodge','color-burn','hard-light','soft-light','difference','exclusion','hue','saturation','color','luminosity'];
 export function refreshPixels(obj){
   const a=obj.adjustments||{},chain=[];
@@ -14,7 +14,7 @@ export function refreshPixels(obj){
   if(a.gamma&&a.gamma!==1)chain.push(new filters.Gamma({gamma:[a.gamma,a.gamma,a.gamma]}));
   if(a.pixelate>1)chain.push(new filters.Pixelate({blocksize:a.pixelate}));
   if(a.sharpen){const n=a.sharpen/100;chain.push(new filters.Convolute({matrix:[0,-n,0,-n,1+4*n,-n,0,-n,0]}))}
-  const filter=looks[a.look];if(filter)chain.push(new filters[filter]());
+  const filter=lookFilter(a.look,a.strength);if(filter)chain.push(filter);
   obj.filters=chain;obj.applyFilters();
 }
 export function inspector(parent,obj,canvas,commit){
@@ -54,7 +54,7 @@ export function inspector(parent,obj,canvas,commit){
   if(obj instanceof FabricImage&&!obj.smart){
     const tone=section('Color grading & retouching'),a=obj.adjustments||{};
     const adjust=(k,v)=>{obj.adjustments={...obj.adjustments,[k]:v};refreshPixels(obj)};
-    field(tone,'Color preset','select',a.look||'Original',v=>adjust('look',v),Object.keys(looks));
+    field(tone,'Color preset','select',a.look||'Original',v=>adjust('look',v),looks);
     for(const [key,title,min,max,step,start] of [['vibrance','Vibrance',-100,100,1,0],['hue','Hue shift',-180,180,1,0],['gamma','Midtone gamma',.2,3,.05,1],['sharpen','Sharpen',0,100,1,0],['pixelate','Pixel size',1,64,1,1]])field(tone,title,'range',a[key]??start,v=>adjust(key,v),{min,max,step});
     action(tone,'Reset adjustments',()=>{obj.adjustments={};refreshPixels(obj)});retouchPanel(tone,obj,commit);
   }else if(!(obj instanceof FabricImage)&&obj.type!=='path'){

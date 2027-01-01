@@ -22,7 +22,8 @@ const app = await readFile('dist/catalog.js', 'utf8');
 for (const match of app.matchAll(/^\['([^']+)','([^']+)'/gm)) {
   const route = 'dist/tools/' + match[1];
   await mkdir(route, { recursive: true });
-  const shell = await readFile('studios/tool.html', 'utf8');
+  let shell = await readFile('studios/tool.html', 'utf8');
+  if (match[1] === 'photo-studio') shell = shell.replace('</head>', '<link rel="stylesheet" href="/studio.css"></head>');
   await writeFile(route + '/index.html', shell.replaceAll('{{title}}', match[2]).replace('{{slug}}',match[1]));
 }
 
@@ -53,7 +54,19 @@ if (process.env.CF_PAGES_BRANCH === 'qa/studio-refresh') {
     try {
       await page.goto('http://127.0.0.1:3318/tools/photo-studio/');
       await page.waitForSelector('.photo:not([inert]) .pick-quick');
-check('initial',await page.locator('#artboardInfo').innerText());await snap('desktop');await page.setViewportSize({width:390,height:844});await snap('mobile');
+const panel=async name=>page.locator('[data-panel="'+name+'"]').click();
+const ln=async()=>page.locator('#artboardInfo').textContent();
+check('base',[await ln(),await page.locator('.template-card').count(), await page.locator('[data-shape]').count(),await page.locator('[data-look]').count()]);
+await snap('desktop');await page.setViewportSize({width:390,height:844});await snap('mobile');
+await panel('Layers');await page.locator('.tray-grow').click();await snap('layers');
+await page.locator('.inspect-current').click();await page.locator('.preview-tools button').nth(2).click();await snap('modal');await page.locator('.isolate [aria-label="Close layer preview"]').click();
+await panel('Looks');await snap('looks');await page.locator('[data-look=Mint]').click();await page.locator('#strength').fill('45');await page.locator('#strength').press('ArrowRight');check('look',await page.locator('#strength').inputValue());
+await panel('Templates');await page.locator('#templateMode').selectOption('new');await page.locator('[data-template="5"]').click();await page.waitForTimeout(200);check('template',[await ln(),await page.locator('.page-list button').count()]);await snap('new');
+await panel('Elements');await page.locator('[data-shape=leaf]').click();check('insert',await ln());await snap('elements');
+await panel('Edit');await page.locator('[aria-label="Nudge right"]').click();await page.locator('[data-a=undo]').click();await page.waitForTimeout(300);check('undo',await ln());
+for(const width of [320,390,720,768,1024,1100,1220,1440]){
+await page.setViewportSize({width,height:800});await page.waitForTimeout(120);check('width',await page.evaluate(()=>[innerWidth,document.documentElement.scrollWidth,document.querySelector('.designstage').clientHeight,document.querySelector('.toolbar').scrollWidth,document.querySelector('.toolbar').clientWidth]));}
+
     }catch(e){check('problem',String(e).slice(0,580));await snap('error');throw e}
     finally{check('errors',problems)}
   }finally{local.kill();await browser?.close()}

@@ -66,12 +66,14 @@ export function createBook(host,canvas,{snapshot,restore,sync,embedded}){
     future.length=0;
     draw(save);
   }
-  function capture(){
+  function capture(insert=false){
     if(loading)return;
-    const page=snapshot(),json=JSON.stringify(page),{index}=state;
-    if(json===state.pages[index]?.json&&page.name===state.name)return;
+    const page=snapshot(),json=JSON.stringify(page);
+    const index=state.index+(insert?1:0);
+    if(!insert&&json===state.pages[index]?.json&&page.name===state.name)return;
     const pages=state.pages.slice();
-    pages[index]={json,preview:thumbnail(canvas)};
+    if(insert)pages.splice(index,0,{json,preview:thumbnail(canvas)});
+    else pages[index]={json,preview:thumbnail(canvas)};
     commit({pages,index,name:page.name},history.length>0);
   }
   async function load(next){

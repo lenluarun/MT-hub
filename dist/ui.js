@@ -166,10 +166,11 @@
       finish();
       if (!dialog.open) dialog.showModal();
       const choices=routeFiles(files);
+      dialog.querySelector('#match-title').textContent=choices.length?'Choose a tool':'No matching tools';
       summary.textContent=files.length===1?files[0].name+' · '+bytes(files[0].size):
         files.length?files.length+' files · '+bytes(files.reduce((n,f)=>n+f.size,0)):'';
       status.textContent=message || (choices.length?'Your files open in a new tab and stay on this device.':
-        files.length>1?'Try one file, or choose a batch of photos.':'Try a photo, recording, SVG, PSD, CSV, PDF, TXT or vault file.');
+        files.length>1?'Try one file, or choose a batch of photos.':'Choose a photo, recording, SVG, PSD, CSV, PDF, TXT or vault file.');
       for(const {slug,task,field} of choices) {
         const item=mods.find(m=>m[0]===slug);
         const link=node('a','match-link');
@@ -222,7 +223,8 @@
       const input=field==='file'?work.querySelector('form [type=file]'):work.querySelector('#'+field);
       if (!input || input.closest('[inert]')) return;
       clearTimeout(timeout);
-      if(field==='images')work.querySelector('[data-a=blank]')?.click();
+      // Older cached editors start with a sample design.
+      if(field==='images' && !input.dataset.openDesign)work.querySelector('[data-a=blank]')?.click();
       put(input,files,text=>{
         const status=work.querySelector('.pick-status,.notice');
         if(status) status.textContent=text;

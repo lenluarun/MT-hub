@@ -17,6 +17,7 @@ const fitSize=n=>Math.max(16,Math.min(4096,Math.round(Number(n)||1080)));
 const textLayer=(text,x,y,width,size,color)=>new Textbox(text,{left:x,top:y,width,fontSize:size,fill:color,fontFamily:'Arial',fontWeight:'bold',layerName:text.slice(0,30)});
 export async function mount(host,embedded=null){
   host.className='studio photo';
+  const fileLaunch=!embedded && /^#pick-[a-f0-9]{32}$/.test(location.hash);
   const shared=!embedded&&location.hash.startsWith('#studio-')?await openShare(host):undefined;
   if(shared===null)return;
   const show=workspace(host);
@@ -97,7 +98,7 @@ export async function mount(host,embedded=null){
   function sync(changed){
     a('undo').disabled=!book.canUndo;
     a('redo').disabled=!book.canRedo;
-    q('#artboardInfo').textContent=width+' × '+height+' px · '+c.getObjects().length+' layers';
+    q('#artboardInfo').textContent=width+' × '+height+' px · '+c.size()+(c.size()===1?' layer':' layers');
     refreshCleanup();
     const editablePhoto=active() instanceof FabricImage&&!active().smart;
     if(editablePhoto)showLooks(active());
@@ -286,7 +287,31 @@ export async function mount(host,embedded=null){
   q('#bg').oninput=e=>{c.backgroundColor=e.target.value;q('#transparent').checked=false;c.requestRenderAll()};q('#bg').onchange=record;
   q('#transparent').onchange=e=>{c.backgroundColor=e.target.checked?'':q('#bg').value;c.requestRenderAll();record()};
   q('#designName').onchange=record;
-  async function addImages(files){try{toggleDraw(false);for(const file of files){const {image}=await picture(file);const obj=new FabricImage(image,{layerName:file.name});const scale=Math.min(width*.85/obj.width,height*.85/obj.height);obj.scale(scale);c.centerObject(obj);add(obj);record();show('Edit')}}catch(err){notice.textContent=err.message}}
+  async function addImages(files,openDesign=false){
+    try{
+      toggleDraw(false);
+      for(const file of files){
+        const {image}=await picture(file);
+        const obj=new FabricImage(image,{layerName:file.name});
+        if(openDesign && !c.size()){
+          // Start a design at the image's aspect ratio within the canvas limits.
+          const scale=Math.min(1,4096/Math.max(obj.width,obj.height));
+          size(obj.width*scale,obj.height*scale);
+          q('#designName').value=file.name.replace(/\.[^.]+$/,'')||'Untitled design';
+          c.backgroundColor='';
+          q('#transparent').checked=true;
+          obj.scale(scale);
+        }else{
+          obj.scale(Math.min(width*.85/obj.width,height*.85/obj.height));
+        }
+        openDesign=false;
+        c.centerObject(obj);
+        add(obj);
+        record();
+        show('Edit');
+      }
+    }catch(err){notice.textContent=err.message}
+  }
   q('#replaceImage').onchange=async event=>{
     const input=event.target,file=input.files[0],obj=active();
     if(!file||!(obj instanceof FabricImage))return;
@@ -311,7 +336,13 @@ export async function mount(host,embedded=null){
     if(photos.length){event.preventDefault();addImages(photos)}
   }
   window.addEventListener('paste',paste);
-  q('#images').onchange=async e=>{await addImages(e.target.files);e.target.value=''};
+  q('#images').onchange=async e=>{
+    const input=e.target;
+    const openDesign=fileLaunch && input.dataset.openDesign==='true';
+    delete input.dataset.openDesign;
+    await addImages(Array.from(input.files),openDesign);
+    input.value='';
+  };
   const stage=q('.designstage');stage.addEventListener('dragover',e=>e.preventDefault());stage.addEventListener('drop',e=>{e.preventDefault();addImages(e.dataTransfer.files)});
   q('#project').onchange=async e=>{try{if(!e.target.files[0])return;host.inert=true;await book.open(JSON.parse(await e.target.files[0].text()));notice.textContent='Project opened.'}catch(err){notice.textContent=err.message}finally{host.inert=false;e.target.value=''}};
   q('#psdFile').onchange=async e=>{
@@ -372,6 +403,9 @@ export async function mount(host,embedded=null){
       const top=c.getObjects().findLast(obj=>obj.visible);
       if(top)c.setActiveObject(top);
       show('Edit');notice.textContent='Editing a separate copy. The original stays unchanged.';
+    }else if(fileLaunch){
+      commands.blank();
+      q('#images').dataset.openDesign='true';
     }else if(new URLSearchParams(location.search).get('template')==='ascent'){
       q('#designName').value='Ascent cover';
       await commands.template('Ascent cover');

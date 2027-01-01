@@ -332,3 +332,15 @@
   .home .feature-text h2{font-size:19px}
   .home .studio-feature a{font-size:12px}
 }
+@media(max-width:389px){
+  .home h1{font-size:7.5vw}
+  .home .skull{width:49%;height:72%}
+}
+@media(max-width:370px){
+  .home .brand .mt-icon{display:block;width:28px;height:28px}
+  .home .brand{font-size:20px;gap:6px}
+  .home header{gap:6px;padding-inline:12px}
+}
+@media(min-width:621px) and (max-width:700px){
+  .home .herotext p{max-width:51vw}
+}

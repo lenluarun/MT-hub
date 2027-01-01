@@ -71,7 +71,13 @@ The video module uses [Mediabunny](https://github.com/Vanilagy/mediabunny) under
 
 On screens at least 1100 px wide, **Layers** stays beside the canvas. On smaller screens, open **Layers** from the tool rail. Use the magnifier to inspect the selected layer, drag a row or use the arrows to change its position, and use the eye and padlock to change visibility or lock canvas transforms. A transform lock still allows edits in the inspector.
 
-Choose **Elements** for 24 searchable shapes and a color picker, or paste a photo from your clipboard. **Edit layer** includes **Fill canvas** and **Reset crop**. The **Ascent cover** template uses an AI-generated alpine portrait and seven editable layers. Templates add layers to the current canvas. Start a blank document first for a clean cover.
+**Templates** includes 20 editable designs. Choose **Current page** to replace the artwork with an undoable change, **New page** to keep your design, or **Add as layers** to stack a template over the existing page. The **Ascent cover** template uses an AI-generated alpine portrait and seven editable layers.
+
+**Elements** offers 68 searchable graphics in six categories, a color picker and photo imports. Select a photo and open **Effects** for 23 previews including Original. Adjust intensity for color grades and duotones. Layer styles also work on text and shapes. **Edit layer** includes one-pixel movement controls, **Fill canvas** and **Reset crop**.
+
+Use the selected layer's preview to inspect it alone or in its page position. Switch between a checkerboard, dark and white backgrounds. The arrows browse layers without changing the artwork. On a phone, tap **More** for all tools, swipe the handle to resize the panel or close the panel to focus on the canvas. Tap a tool to reopen it.
+
+To run the editor regression checks, install Playwright for Node and its Chromium browser, start the built site locally on port 3000, then run `node tests/editor.mjs` in a second terminal.
 
 Open **Share** and optionally select **Include all pages**. Otherwise only the current page is shared. Choose the recipient's access, then select **Create link** and **Copy link**. Each link is a snapshot. Anyone with the link can forward it.
 

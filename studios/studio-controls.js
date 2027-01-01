@@ -24,6 +24,15 @@ export function mountControls(host){
   const focus=q('.focus-board');
   const grow=q('.tray-grow');
   const phone=matchMedia('(max-width:720px)');
+  const tools=q('.tools-sheet');
+  q('.rail-more').onclick=()=>tools.showModal();
+  q('.tools-sheet .share-heading button').onclick=()=>tools.close();
+  for(const original of host.querySelectorAll('.studio-rail [data-panel]')){
+    const link=document.createElement('button');
+    link.innerHTML=original.innerHTML;
+    link.onclick=()=>{tools.close();original.click()};
+    q('.tools-grid').append(link);
+  }
   const project=q('.open-library');
   project.lastChild.replaceWith(Object.assign(document.createElement('span'),{textContent:'Projects'}));
   project.title='My projects';

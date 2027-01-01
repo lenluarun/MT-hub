@@ -55,21 +55,36 @@ if (process.env.CF_PAGES_BRANCH === 'qa/studio-refresh') {
       await page.goto('http://127.0.0.1:3318/tools/photo-studio/');
       await page.waitForSelector('.photo:not([inert]) .pick-quick');
 const panel=async name=>page.locator('[data-panel="'+name+'"]').click();
-const ln=async()=>page.locator('#artboardInfo').textContent();
-await snap("desktop2");
-for(const width of [320,390,412,768,1024,1100,1250,1330]){
-  await page.setViewportSize({width,height:844});await page.waitForTimeout(120);
-  check('layout',await page.evaluate(()=>[innerWidth,document.documentElement.scrollWidth,...['.toolbar','.studio-bar','.designstage','.controls'].map(s=>{const e=document.querySelector(s);return e.scrollWidth-e.clientWidth})]));
-  if(width===390||width===320)await snap('s'+width);
+const wait=async()=>page.waitForSelector('.photo:not([inert]) .pick-quick',{state:'attached'});
+const checkLayout=()=>page.evaluate(()=>[innerWidth,document.documentElement.scrollWidth,...['.toolbar','.studio-bar','.designstage','.controls'].map(s=>{const e=document.querySelector(s);return e.scrollWidth-e.clientWidth})]);
+for(const width of [320,375,390,720,721,768,840,900,1024,1100,1250,1440]){
+  await page.setViewportSize({width,height:844});await page.waitForTimeout(100);
+  check('layout',await checkLayout());
+  if(width===390||width===768)await snap('phone'+width);
 }
-await page.setViewportSize({width:1260,height:880});
-for(const id of [5,9,13,17,19]){await page.locator('[data-template="'+id+'"]').scrollIntoViewIfNeeded();await page.waitForTimeout(120)}
-await page.waitForTimeout(500);check('thumbnails',await page.locator('.cover.rendered').count());
-await page.addStyleTag({content:'.photo .controls{position:fixed!important;inset:0!important;z-index:1000;background:white!important;padding:10px!important;overflow:visible!important;max-height:none!important}.photo .controls .card-grid{position:absolute;top:0;left:0;z-index:500;background:white;width:815px;height:870px;grid-template-columns:repeat(5,minmax(0,1fr))!important;gap:7px!important}.photo [data-section=Templates]>:not(.card-grid){display:none!important}'});
-await page.setViewportSize({width:820,height:880});await snap('cards');
-await page.setViewportSize({width:1390,height:880});await page.reload();await page.waitForSelector('.photo:not([inert]) .pick-quick');
-const {checkEditor}=await import('../tests/editor.mjs');
-await checkEditor(page);check('integration','passed');
+await page.setViewportSize({width:390,height:844});
+await page.locator('.rail-more').click();await snap('alltools');await page.locator('.tools-grid').getByRole('button',{name:'Effects'}).click();
+check('swatches',await page.locator('.look-sample').evaluateAll(nodes=>new Set(nodes.map(x=>x.style.backgroundImage)).size));
+await page.locator('.tray-close').click();await page.locator('.focus-board').click();await panel('Templates');
+await page.setViewportSize({width:1380,height:840});await page.reload();await wait();
+const {checkEditor}=await import('../tests/editor.mjs');await checkEditor(page);check('integration','passed');
+await page.reload();await wait();await panel('Templates');
+await page.locator('#templateMode').selectOption('replace');
+const templates=[];
+for(let i=0;i<20;i++){
+  await page.locator('[data-template="'+i+'"]').click();await wait();
+  templates.push(await page.locator('.layerlist li').count());
+}
+check('templates',templates);
+await panel('Elements');
+const before=await page.locator('.layerlist li').count();
+await page.locator('.shape-grid button').evaluateAll(buttons=>buttons.forEach(button=>button.click()));
+check('graphics added',(await page.locator('.layerlist li').count())-before);
+await panel('Layers');
+await page.locator('#findLayer').fill("bloom");check('findLayer',await page.locator('.layerlist li').count());
+await page.locator('[aria-label="Hide Bloom"]').click();await page.locator('.layer-filter').getByText('Hidden').click();
+check("hidden",await page.locator('.layerlist li').count());
+await page.locator('[aria-label="Show Bloom"]').click();check("visible",await page.locator('.layerlist li').count());
     }catch(e){check('problem',String(e).slice(0,580));await snap('error');throw e}
     finally{check('errors',problems)}
   }finally{local.kill();await browser?.close()}

@@ -49,7 +49,8 @@ export async function checkEditor(page){
   await panel('Edit');
   await query('[aria-label="Nudge right"]').click();
   await page.setViewportSize({width:390,height:844});
-  await panel('Layers');
+  await query('.rail-more').click();
+  await query('.tools-grid').getByRole('button',{name:'Layers'}).click();
   await query('.tray-grow').click();
   await query('.inspect-current').click();
   await query('.preview-tools button').nth(2).click();

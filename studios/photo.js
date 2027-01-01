@@ -87,8 +87,22 @@ export async function mount(host,embedded=null){
   const updateLooks=prepareLooks(host);
   const updateFinishes=layerFinishes(host,active,()=>{c.requestRenderAll();record()});
   const strength=q('#strength');
-  strength.oninput=()=>{strength.previousElementSibling.value=strength.value+'%'};
-  strength.onchange=()=>applyLook({strength:Number(strength.value)});
+  let previewFrame;
+  strength.oninput=()=>{
+    strength.previousElementSibling.value=strength.value+'%';
+    const obj=active();
+    if(!(obj instanceof FabricImage)||obj.smart)return;
+    cancelAnimationFrame(previewFrame);
+    previewFrame=requestAnimationFrame(()=>{
+      if(disposed||obj!==active()||busy)return;
+      obj.adjustments={...obj.adjustments,strength:Number(strength.value)};
+      refreshPixels(obj);c.requestRenderAll();
+    });
+  };
+  strength.onchange=()=>{
+    cancelAnimationFrame(previewFrame);
+    applyLook({strength:Number(strength.value)});
+  };
   function sync(changed){
     a('undo').disabled=!book.canUndo;
     a('redo').disabled=!book.canRedo;

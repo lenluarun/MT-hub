@@ -56,17 +56,20 @@ if (process.env.CF_PAGES_BRANCH === 'qa/studio-refresh') {
       await page.waitForSelector('.photo:not([inert]) .pick-quick');
 const panel=async name=>page.locator('[data-panel="'+name+'"]').click();
 const ln=async()=>page.locator('#artboardInfo').textContent();
-check('base',[await ln(),await page.locator('.template-card').count(), await page.locator('[data-shape]').count(),await page.locator('[data-look]').count()]);
-await snap('desktop');await page.setViewportSize({width:390,height:844});await snap('mobile');
-await panel('Layers');await page.locator('.tray-grow').click();await snap('layers');
-await page.locator('.inspect-current').click();await page.locator('.preview-tools button').nth(2).click();await snap('modal');await page.locator('.isolate [aria-label="Close layer preview"]').click();
-await panel('Looks');await snap('looks');await page.locator('[data-look=Mint]').click();await page.locator('#strength').fill('45');await page.locator('#strength').press('ArrowRight');check('look',await page.locator('#strength').inputValue());
-await panel('Templates');await page.locator('#templateMode').selectOption('new');await page.locator('[data-template="5"]').click();await page.waitForTimeout(200);check('template',[await ln(),await page.locator('.page-list button').count()]);await snap('new');
-await panel('Elements');await page.locator('[data-shape=leaf]').click();check('insert',await ln());await snap('elements');
-await panel('Edit');await page.locator('[aria-label="Nudge right"]').click();await page.locator('[data-a=undo]').click();await page.waitForTimeout(300);check('undo',await ln());
-for(const width of [320,390,720,768,1024,1100,1220,1440]){
-await page.setViewportSize({width,height:800});await page.waitForTimeout(120);check('width',await page.evaluate(()=>[innerWidth,document.documentElement.scrollWidth,document.querySelector('.designstage').clientHeight,document.querySelector('.toolbar').scrollWidth,document.querySelector('.toolbar').clientWidth]));}
-
+await snap("desktop2");
+for(const width of [320,390,412,768,1024,1100,1250,1330]){
+  await page.setViewportSize({width,height:844});await page.waitForTimeout(120);
+  check('layout',await page.evaluate(()=>[innerWidth,document.documentElement.scrollWidth,...['.toolbar','.studio-bar','.designstage','.controls'].map(s=>{const e=document.querySelector(s);return e.scrollWidth-e.clientWidth})]));
+  if(width===390||width===320)await snap('s'+width);
+}
+await page.setViewportSize({width:1260,height:880});
+for(const id of [5,9,13,17,19]){await page.locator('[data-template="'+id+'"]').scrollIntoViewIfNeeded();await page.waitForTimeout(120)}
+await page.waitForTimeout(500);check('thumbnails',await page.locator('.cover.rendered').count());
+await page.addStyleTag({content:'.photo .controls{position:fixed!important;inset:0!important;z-index:1000;background:white!important;padding:10px!important;overflow:visible!important;max-height:none!important}.photo .controls .card-grid{position:absolute;top:0;left:0;z-index:500;background:white;width:815px;height:870px;grid-template-columns:repeat(5,minmax(0,1fr))!important;gap:7px!important}.photo [data-section=Templates]>:not(.card-grid){display:none!important}'});
+await page.setViewportSize({width:820,height:880});await snap('cards');
+await page.setViewportSize({width:1390,height:880});await page.reload();await page.waitForSelector('.photo:not([inert]) .pick-quick');
+const {checkEditor}=await import('../tests/editor.mjs');
+await checkEditor(page);check('integration','passed');
     }catch(e){check('problem',String(e).slice(0,580));await snap('error');throw e}
     finally{check('errors',problems)}
   }finally{local.kill();await browser?.close()}

@@ -5,6 +5,7 @@ const icons={
   focus:'M3 9V3h6m6 0h6v6m0 6v6h-6m-6 0H3v-6',
   duplicate:'M8 8h13v13H8z M3 16V3h13',
   delete:'M4 6h16M10 6V3h4v3 M6 6l1 15h10l1-15m-8 5v5m4-5v5',
+  clean:'M3 15 14 4a2 2 0 0 1 3 0l4 4a2 2 0 0 1 0 3L11 21H9zM8 10l8 8M11 21h10',
   edit:'M3 6h11m4 0h3M3 18h4m4 0h10M14 3h4v6h-4zM7 15h4v6H7z',
   effects:'m12 2 2.5 7.5L22 12l-7.5 2.5L12 22l-2.5-7.5L2 12l7.5-2.5zM4 2v4M2 4h4'
 };
@@ -18,6 +19,7 @@ export function mountControls(host){
   for(const key of ['undo','redo','duplicate','delete'])mark(q('[data-a='+key+']'),key,{undo:'Undo',redo:'Redo',duplicate:'Duplicate',delete:'Delete layer'}[key]);
   mark(q('.studio-download'),'download','Download');
   mark(q('[data-open=Edit]'),'edit','Edit layer');
+  mark(q('#cleanPhoto'),'clean','Clean up');
   mark(q('#photoLooks'),'effects','Effects');
   const focus=q('.focus-board');
   const grow=q('.tray-grow');

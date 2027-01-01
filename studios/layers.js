@@ -21,7 +21,7 @@ export function lockTransform(obj){
 }
 
 // Draw one object in isolation at preview resolution, including its crop, mask and filters.
-function thumbnail(obj,size=96){
+function thumbnail(obj,size=150,onPage=false){
   const tile=el('canvas',{'aria-hidden':'true',width:size,height:size});
   const ctx=tile.getContext('2d'),bounds=obj.getBoundingRect();
   if(obj.type==='textbox'&&!obj.angle&&!obj.skewX&&!obj.skewY&&!obj.flipX){
@@ -31,11 +31,21 @@ function thumbnail(obj,size=96){
     if(obj.textAlign==='right')bounds.left+=offset;
     bounds.width=textWidth;
   }
-  const ratio=(size-8)/Math.max(1,bounds.width,bounds.height);
-  ctx.translate(size/2,size/2);
+  if(onPage)Object.assign(bounds,{left:0,top:0,width:obj.canvas.width,height:obj.canvas.height});
+  const ratio=(size-12)/Math.max(1,bounds.width,bounds.height);
+  if(onPage){
+    tile.width=Math.max(1,Math.round(bounds.width*ratio));
+    tile.height=Math.max(1,Math.round(bounds.height*ratio));
+  }
+  ctx.translate(tile.width/2,tile.height/2);
   ctx.scale(ratio,ratio);
   ctx.translate(-bounds.left-bounds.width/2,-bounds.top-bounds.height/2);
   const {visible,globalCompositeOperation}=obj;
+  if(!onPage&&obj.type==='textbox'){
+    const hex=String(obj.fill||'').slice(1,7);
+    const light=/^[a-f0-9]{6}$/i.test(hex)&&(parseInt(hex.slice(0,2),16)*.3+parseInt(hex.slice(2,4),16)*.6+parseInt(hex.slice(4),16)*.1)>150;
+    tile.className=light?'white-type':'dark-type';
+  }
   const {canvas}=obj,skipOffscreen=canvas.skipOffscreen;
   try{
     canvas.skipOffscreen=false;
@@ -58,23 +68,88 @@ export function layerInspector(host,canvas,select,record){
   }
   const up=iconButton('up','Move layer up',()=>move(canvas.getActiveObject(),canvas.getObjects().indexOf(canvas.getActiveObject())+1));
   const down=iconButton('down','Move layer down',()=>move(canvas.getActiveObject(),canvas.getObjects().indexOf(canvas.getActiveObject())-1));
+  const kind=obj=>obj.smart?'Smart object':{textbox:'Text',image:'Photo',path:'Drawing'}[obj.type]||'Shape';
+  const name=obj=>obj.layerName||obj.type;
+  const describe=obj=>{
+    const rect=obj.getBoundingRect();
+    return Math.round(rect.width)+' × '+Math.round(rect.height)+' px · '+Math.round(obj.opacity*100)+'%';
+  };
   const dialog=el('dialog',{class:'isolate','aria-label':'Layer preview'});
   host.append(dialog);
-  const preview=iconButton('preview','Preview selected layer',()=>{
-    const obj=canvas.getActiveObject();
+  const heading=el('div',{class:'share-heading'});
+  const caption=el('strong'),close=el('button',{'aria-label':'Close layer preview'},'×');
+  close.onclick=()=>dialog.close();heading.append(caption,close);
+  const full=el('div',{class:'layer-full'}),description=el('p',{class:'layer-facts'});
+  const nav=el('div',{class:'preview-tools'});
+  const prev=el('button',{'aria-label':'Previous layer'},'←'),next=el('button',{'aria-label':'Next layer'},'→');
+  const fit=el('button',{'aria-pressed':'false'},'On page');
+  const backdrop=el('button',{'aria-label':'Change preview background'},'Backdrop');
+  const edit=el('button',{class:'edit-preview'},'Edit layer');
+  nav.append(prev,next,fit,backdrop,edit);
+  dialog.append(heading,full,description,nav);
+  let shown=null,onPage=false,background=0;
+  function detail(obj){
     if(!obj)return;
-    const close=el('button',{'aria-label':'Close layer preview'},'×');
-    close.onclick=()=>dialog.close();
-    const heading=el('div',{class:'share-heading'});
-    heading.append(el('strong',{},obj.layerName||obj.type),close);
-    dialog.replaceChildren(heading,thumbnail(obj,1024));
-    dialog.showModal();
+    shown=obj;
+    const all=canvas.getObjects(),index=all.indexOf(obj);
+    caption.textContent=name(obj);
+    description.textContent=[(all.length-index)+' of '+all.length,kind(obj),describe(obj),obj.visible?'':'Hidden'].filter(Boolean).join(' · ');
+    full.replaceChildren(thumbnail(obj,1250,onPage));
+    prev.disabled=index>=all.length-1;next.disabled=index<=0;
+    if(!dialog.open)dialog.showModal();
+  }
+  function step(delta){
+    const all=canvas.getObjects();
+    detail(all[all.indexOf(shown)+delta]);
+  }
+  prev.onclick=()=>step(1);next.onclick=()=>step(-1);
+  fit.onclick=()=>{onPage=!onPage;fit.setAttribute('aria-pressed',String(onPage));detail(shown)};
+  backdrop.onclick=()=>{
+    background=(background+1)%3;
+    full.dataset.bg=['grid','dark','white'][background];
+    backdrop.textContent=['Backdrop','Dark','White'][background];
+  };
+  edit.onclick=()=>{const obj=shown;dialog.close();select(obj)};
+  dialog.addEventListener('close',()=>{shown=null;full.replaceChildren()});
+  dialog.addEventListener('keydown',e=>{
+    if(!['ArrowLeft','ArrowRight'].includes(e.key))return;
+    e.stopPropagation();e.preventDefault();step(e.key==='ArrowLeft'?1:-1);
   });
+  const preview=iconButton('preview','Preview selected layer',()=>detail(canvas.getActiveObject()));
   actions.append(preview,up,down);
+  const inspector=el('button',{class:'inspect-current','aria-label':'Enlarge current layer'});
+  const area=el('span',{class:'inspect-image'}),facts=el('span',{class:'inspect-copy'});
+  const kindTag=el('small'),title=el('b'),dims=el('span');
+  facts.append(kindTag,title,dims);
+  inspector.append(area,facts,el('span',{class:'inspect-expand','aria-hidden':'true'},'↗'));
+  inspector.onclick=()=>detail(canvas.getActiveObject());
+  actions.after(inspector);
+  const groups=el('div',{class:'studio-chips layer-filter'});
+  let category='All';
+  for(const item of ['All','Text','Photos','Graphics','Hidden']){
+    const b=el('button',{'aria-pressed':String(item==='All')},item);
+    b.onclick=()=>{
+      category=item;
+      for(const tag of groups.children)tag.setAttribute('aria-pressed',String(tag===b));
+      render();
+    };
+    groups.append(b);
+  }
+  search.after(groups);
+  let displayed;
   function render(changed){
     if(changed)cache.delete(changed);
     const all=canvas.getObjects(),active=canvas.getActiveObject(),index=all.indexOf(active);
     count.textContent=all.length;
+    inspector.hidden=!active;
+    if(active&&(active!==displayed||changed===active)){
+      area.replaceChildren(thumbnail(active,224));
+    }
+    if(active){
+      kindTag.textContent=kind(active)+(active.lockMovementX?' · Locked':'')+(!active.visible?' · Hidden':'');
+      title.textContent=name(active);dims.textContent=describe(active);
+    }else area.replaceChildren();
+    displayed=active;
     preview.disabled=!active;
     up.disabled=index<0||index===all.length-1;
     down.disabled=index<=0;
@@ -83,6 +158,8 @@ export function layerInspector(host,canvas,select,record){
     let matches=0;
     for(const [i,obj] of all.entries()){
       const name=(obj.psdFolder?obj.psdFolder+' / ':'')+(obj.layerName||obj.type);
+      const bucket={textbox:'Text',image:'Photos'}[obj.type]||'Graphics';
+      if(category==='Hidden'?obj.visible:category!=='All'&&category!==bucket)continue;
       if(!name.toLowerCase().includes(search.value.trim().toLowerCase()))continue;
       matches++;
       const row=el('li',{draggable:'true',class:obj===active?'selected':''});
@@ -102,7 +179,9 @@ export function layerInspector(host,canvas,select,record){
         lockTransform(obj);canvas.requestRenderAll();record();
       });
       row.classList.toggle('muted',!obj.visible);
-      row.append(eye,lock,choose);
+      const inspect=iconButton('preview','Preview '+name,()=>detail(obj));
+      inspect.classList.add('row-preview');
+      row.append(eye,lock,inspect,choose);
       row.ondragstart=e=>{dragged=obj;e.dataTransfer.effectAllowed='move';e.dataTransfer.setData('text/plain',name)};
       row.ondragover=e=>{
         if(!dragged||dragged===obj)return;

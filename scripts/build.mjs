@@ -22,6 +22,7 @@ const app = await readFile('dist/catalog.js', 'utf8');
 for (const match of app.matchAll(/^\['([^']+)','([^']+)'/gm)) {
   const route = 'dist/tools/' + match[1];
   await mkdir(route, { recursive: true });
-  const shell = await readFile('studios/tool.html', 'utf8');
+  let shell = await readFile('studios/tool.html', 'utf8');
+  if (match[1] === 'photo-studio') shell = shell.replace('</head>', '<link rel="stylesheet" href="/studio.css"></head>');
   await writeFile(route + '/index.html', shell.replaceAll('{{title}}', match[2]).replace('{{slug}}',match[1]));
 }

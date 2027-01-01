@@ -1,14 +1,15 @@
 import {createBook,validatePage} from './book.js';
 import {layerInspector} from './layers.js';
-import {elementLibrary,summitLayers} from './elements.js';
+import {elementLibrary} from './elements.js';
 import {shareDialog,openShare} from './sharing.js';
 import {assetBlob,canOpenSmart,convertPhoto,openAsset,updateInstance} from './smart.js';
 import {cleanupEditor} from './cleanup.js';
 import {samplePalette} from './palette.js';
 import {workspace,templates} from './workspace.js';
-import {alpineLayers} from './alpine.js';
+import {compose,collection} from './layouts.js';
 import {Canvas,Textbox,Rect,Ellipse,Triangle,FabricImage,FabricObject,PencilBrush} from 'fabric';
 import {el,picture,readData,save,safeName} from './common.js';
+import {prepareLooks,layerFinishes} from './finishes.js';
 import {inspector,refreshPixels} from './adjust.js';
 import {encode} from './formats.js';
 
@@ -58,7 +59,7 @@ export async function mount(host,embedded=null){
   const expanded=new Set();
   props.addEventListener('toggle',event=>{const detail=event.target;if(detail.tagName==='DETAILS'&&detail.isConnected){const key=detail.querySelector('summary')?.textContent;if(detail.open)expanded.add(key);else expanded.delete(key)}},true);
   FabricObject.customProperties=[...new Set([...(FabricObject.customProperties||[]),'layerName','smart','psdFolder','psdGroupKey','psdSource','adjustments','lockMovementX','lockMovementY','lockScalingX','lockScalingY','lockRotation','hasControls'])];
-  const c=new Canvas(q('canvas'),{width,height,backgroundColor:'#ffffff',preserveObjectStacking:true,enableRetinaScaling:false,selection:false});
+  const c=new Canvas(q('.designstage canvas'),{width,height,backgroundColor:'#ffffff',preserveObjectStacking:true,enableRetinaScaling:false,selection:false});
   c.freeDrawingBrush=new PencilBrush(c);c.freeDrawingBrush.color=q('#brushColor').value;c.freeDrawingBrush.width=12;
   const active=()=>c.getActiveObject(),snap=()=>({version:1,width,height,psdGroups,name:q('#designName').value,canvas:c.toJSON()});
   const book=createBook(host,c,{snapshot:snap,restore,sync,embedded});
@@ -69,7 +70,7 @@ export async function mount(host,embedded=null){
   elementLibrary(host,(name,create)=>{
     toggleDraw(false);
     const shape=create(extents()*.3,q('#elementColor').value);
-    c.centerObject(shape);add(shape,name);record();
+    c.centerObject(shape);add(shape,name);record();notice.textContent=name+' added. Select Edit to customize it.';
   });
   function record(){if(busy||disposed)return;book.capture();sync(active())}
   function fit(){
@@ -83,39 +84,65 @@ export async function mount(host,embedded=null){
   function add(obj,name){obj.layerName=name||obj.layerName||obj.type;c.add(obj);c.setActiveObject(obj);c.requestRenderAll()}
   const extents=()=>Math.min(width,height);
   function toggleDraw(on){c.isDrawingMode=on;a('draw').setAttribute('aria-pressed',on);a('draw').textContent=on?'Finish drawing':'Draw with brush'}
-  let lookSource;
-  function showLooks(obj){
-    const source=obj?._originalElement;
-    if(!source||source===lookSource)return;
-    lookSource=source;
-    const sample=el('canvas',{width:260,height:144});
-    const scale=Math.max(sample.width/source.width,sample.height/source.height);
-    const w=source.width*scale,h=source.height*scale;
-    sample.getContext('2d').drawImage(source,(260-w)/2,(144-h)/2,w,h);
-    const url=sample.toDataURL('image/webp');
-    for(const tile of host.querySelectorAll('.look-sample'))tile.style.backgroundImage='url('+url+')';
-  }
+  const updateLooks=prepareLooks(host);
+  const updateFinishes=layerFinishes(host,active,()=>{c.requestRenderAll();record()});
+  const strength=q('#strength');
+  let previewFrame;
+  strength.oninput=()=>{
+    strength.previousElementSibling.value=strength.value+'%';
+    const obj=active();
+    if(!(obj instanceof FabricImage)||obj.smart)return;
+    cancelAnimationFrame(previewFrame);
+    previewFrame=requestAnimationFrame(()=>{
+      if(disposed||obj!==active()||busy)return;
+      obj.adjustments={...obj.adjustments,strength:Number(strength.value)};
+      refreshPixels(obj);c.requestRenderAll();
+    });
+  };
+  strength.onchange=()=>{
+    cancelAnimationFrame(previewFrame);
+    applyLook({strength:Number(strength.value)});
+  };
   function sync(changed){
     a('undo').disabled=!book.canUndo;
     a('redo').disabled=!book.canRedo;
     q('#artboardInfo').textContent=width+' × '+height+' px · '+c.size()+(c.size()===1?' layer':' layers');
     refreshCleanup();
     const editablePhoto=active() instanceof FabricImage&&!active().smart;
-    if(editablePhoto)showLooks(active());
+    updateLooks(editablePhoto?active():null);
+    updateFinishes(active());
+    q('.photo-grades').hidden=!editablePhoto;
+    q('.look-source').hidden=editablePhoto;
+    q('.look-source').disabled=!c.getObjects().some(o=>o instanceof FabricImage&&!o.smart&&o.visible);
     q('#cleanPhoto').hidden=!editablePhoto;
-    q('#lookHint').textContent=editablePhoto?'Apply a look to the selected photo.':'Select a photo layer to apply a look.';
+    q('#lookHint').textContent=editablePhoto?'Previewed on your photo':'Select a photo to see color filters.';
     a('enhance').disabled=!editablePhoto;
     q('#replaceImage').closest('label').hidden=!editablePhoto;
-    q('#photoLooks').hidden=!editablePhoto;
+    q('#photoLooks').disabled=!active();
     for(const b of host.querySelectorAll('[data-look]')){b.disabled=!editablePhoto;b.setAttribute('aria-pressed',String(editablePhoto&&(active().adjustments?.look||'Original')===b.dataset.look))}
 
     for(const cmd of ['duplicate','delete'])a(cmd).disabled=!active();
     renderLayers(changed);
     for(const detail of props.querySelectorAll('details')){const name=detail.querySelector('summary')?.textContent;if(detail.open)expanded.add(name);else expanded.delete(name)}
     props.replaceChildren();const obj=active();if(!obj){props.textContent='Select a layer to edit its properties.';return}
+    const pad=el('div',{class:'precision-pad','aria-label':'Move selected layer'});
+    for(const [label,icon,dx,dy] of [['Left','←',-1,0],['Up','↑',0,-1],['Down','↓',0,1],['Right','→',1,0]]){
+      const nudge=el('button',{title:'Move '+label.toLowerCase()+' one pixel','aria-label':'Nudge '+label.toLowerCase()},icon);
+      nudge.disabled=!!obj.lockMovementX;
+      nudge.onclick=()=>{
+        obj.set({left:obj.left+dx,top:obj.top+dy});obj.setCoords();c.requestRenderAll();record();
+        q('[aria-label="Nudge '+label.toLowerCase()+'"]').focus({preventScroll:true});
+      };
+      pad.append(nudge);
+    }
+    props.append(pad);
     function control(title,type,value,apply,extra={}){
       const label=el('label',{},title),input=el(type==='select'?'select':type==='textarea'?'textarea':'input',{'aria-label':title});
       if(type==='select'){input.append(...extra.choices.map(x=>el('option',{},x)))}else if(type!=='textarea'){input.type=type;for(const [k,v] of Object.entries(extra))input.setAttribute(k,v)}
+      if(type==='range'){
+        const out=el('output',{},String(value));label.append(out);
+        input.oninput=()=>{out.value=input.value};
+      }
       input.value=value;input.onchange=()=>{apply(type==='number'||type==='range'?Number(input.value):input.value);obj.setCoords();c.requestRenderAll();record()};label.append(input);props.append(label);
     }
     if(obj instanceof FabricImage){
@@ -178,6 +205,10 @@ export async function mount(host,embedded=null){
       };
     }
     inspector(props,obj,c,()=>{obj.setCoords();c.requestRenderAll();record()});
+    // Put frequently used controls above project metadata on smaller screens.
+    for(const label of ['Layer name','Layer folder'])props.append(props.querySelector('[aria-label="'+label+'"]').parentElement);
+    const smart=props.querySelector('.smart-tools');
+    if(smart&&!obj.smart)props.append(smart);
     for(const detail of props.querySelectorAll('details'))detail.open=expanded.has(detail.querySelector('summary').textContent);
   }
   async function restore(project){
@@ -188,10 +219,14 @@ export async function mount(host,embedded=null){
   }
   let snapGrid=false;
   function applyLook(look){
-    const obj=active();if(!(obj instanceof FabricImage))return;
+    const obj=active();if(!(obj instanceof FabricImage)||obj.smart)return;
     obj.adjustments={...obj.adjustments,...look};refreshPixels(obj);c.requestRenderAll();record();
   }
-  for(const b of host.querySelectorAll('[data-look]'))b.onclick=()=>applyLook({look:b.dataset.look});
+  q('.look-source').onclick=()=>{
+    const photo=c.getObjects().findLast(o=>o instanceof FabricImage&&!o.smart&&o.visible);
+    if(photo){c.setActiveObject(photo);c.requestRenderAll()}
+  };
+  for(const b of host.querySelectorAll('[data-look]'))b.onclick=()=>applyLook({look:b.dataset.look,strength:100});
   function addType(name,fraction,style){
     const obj=textLayer(name,width*.1,height*.18,width*.8,extents()*fraction,'#242b29');
     obj.set(style);add(obj,name);record();show('Edit');
@@ -248,23 +283,21 @@ export async function mount(host,embedded=null){
     async duplicate(){if(active()){const copy=await active().clone();copy.set({left:copy.left+16,top:copy.top+16});add(copy,(copy.layerName||copy.type)+' copy');record()}},
     async undo(){host.inert=true;try{await book.undo()}finally{host.inert=false}},
     async redo(){host.inert=true;try{await book.redo()}finally{host.inert=false}},
-    async template(choice){
-      if(choice==='Ascent cover'){
-        const items=await summitLayers(width,height);
-        if(!c.size()&&q('#designName').value==='Untitled design')q('#designName').value=choice;
-        c.add(...items);c.setActiveObject(items[0]);c.requestRenderAll();record();return;
-      }
-      if(choice==='Alpine journal'){
-        const items=await alpineLayers(width,height);c.add(...items);c.setActiveObject(items[3]);c.requestRenderAll();record();return;
-      }
-      const editorial=choice==='Editorial cover',event=choice==='Event poster';
-      const bg=editorial?'#183b35':event?'#403e87':'#f4d637',fg=editorial?'#edf8d5':event?'#fff3bb':'#211e16';
-      add(new Rect({left:0,top:0,width,height,fill:bg}),'Template backdrop');
-      if(editorial)add(new Ellipse({left:width*.47,top:height*.07,rx:width*.32,ry:height*.32,fill:'#87ab86'}),'Editorial graphic');
-      else add(new Triangle({left:width*.4,top:height*.04,width:width*.57,height:height*.57,angle:12,fill:event?'#df9eeb':'#ef7d36'}),'Poster graphic');
-      add(textLayer(editorial?'FIELD NOTES':event?'LIVE SESSION':'LIMITED OFFER',width*.075,height*.08,width*.8,extents()*.045,fg),'Eyebrow');
-      add(textLayer(editorial?'New perspectives':event?'After hours':'Seasonal sale',width*.075,height*.52,width*.84,extents()*.115,fg),'Headline');
-      add(textLayer(editorial?'An independent journal':event?'Date · Time · Venue':'Add your offer details',width*.08,height*.83,width*.82,extents()*.037,fg),'Caption');record();
+    async template(choice,mode='replace'){
+      const index=templates.indexOf(choice),insert=mode==='new';
+      if(insert&&(embedded||book.count>=50))throw Error('Add a template to this page instead. The project cannot accept more pages.');
+      const items=await compose(index,width,height);
+      const selected=items.find(obj=>obj.layerName===collection[index][2])||items.at(-1);
+      busy=true;
+      try{
+        c.discardActiveObject();
+        if(mode!=='overlay'){
+          c.clear();psdGroups=[];c.backgroundColor='#ffffff';q('#transparent').checked=false;q('#bg').value='#ffffff';
+        }
+        if(!insert && book.count<=1 && (templates.includes(q('#designName').value)||q('#designName').value==='Untitled design'))q('#designName').value=choice;
+        c.add(...items);c.setActiveObject(selected);c.requestRenderAll();
+      }finally{busy=false}
+      book.capture(insert);sync(selected);
     },
     async export(){
       const format=q('#format').value;
@@ -275,8 +308,9 @@ export async function mount(host,embedded=null){
   };
   for(const b of host.querySelectorAll('[data-template]'))b.onclick=async()=>{
     if(busy)return;host.inert=true;
-    try{toggleDraw(false);await commands.template(templates[Number(b.dataset.template)])}
-    catch(err){notice.textContent=err.message}finally{host.inert=false;b.focus()}
+    try{toggleDraw(false);await commands.template(templates[Number(b.dataset.template)],q('#templateMode').value);
+      notice.textContent='Template applied. Undo to go back.';}
+    catch(err){notice.textContent=err.message}finally{host.inert=false;b.focus({preventScroll:true})}
   };
   for(const button of host.querySelectorAll('[data-a]'))button.onclick=async()=>{
     if(busy)return;const id=button.dataset.a;button.disabled=true;
@@ -377,11 +411,16 @@ export async function mount(host,embedded=null){
     if(dir&&obj&&!obj.lockMovementX){event.preventDefault();const step=event.shiftKey?10:1;obj.set({left:obj.left+dir[0]*step,top:obj.top+dir[1]*step});obj.setCoords();c.requestRenderAll();record()}
   }
   window.addEventListener('keydown',keys);
+  c.on('object:added',({target})=>{
+    if(!target)return;
+    target.set({cornerColor:'#ffffff',cornerStrokeColor:'#6549db',borderColor:'#6549db',cornerStyle:'circle',transparentCorners:false,cornerSize:10,touchCornerSize:30});
+  });
   c.on('object:modified',record);c.on('text:editing:exited',record);c.on('path:created',({path})=>{path.layerName='Brush stroke';record()});
   for(const event of ['selection:created','selection:updated','selection:cleared'])c.on(event,()=>{if(!disposed&&!busy)sync()});
   const observer=new ResizeObserver(fit);observer.observe(q('.designstage'));size(1080,1350);
   try{
     if(embedded){
+      q('#templateMode [value=new]').remove();
       const {design}=embedded;
       q('#designName').value=embedded.name;psdGroups=design.groups;
       c.backgroundColor='';q('#transparent').checked=true;size(design.width,design.height);

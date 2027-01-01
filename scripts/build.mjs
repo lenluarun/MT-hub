@@ -32,12 +32,12 @@ const check=(name,value)=>console.log('MTCHECK '+name+' '+JSON.stringify(value))
 const entry=(await readFile('dist/utilities.js','utf8'));
 const studio=entry.match(/vendor\/photo-[A-Z0-9]{8}\.js/)[0];
 const asset='dist/'+studio;
-const files=[asset,'dist/utilities.js'];
+const files=["dist/vendor/chunk-XPFBDZ7M.js","dist/vendor/chunk-JMYRVMJD.js","dist/vendor/chunk-XP5KEFF3.js","dist/vendor/movie-FVAECGS5.js","dist/vendor/psd-export-FA24DWGH.js","dist/vendor/psd-AMADJMHF.js"];
 for(const [n,path] of files.entries()){
  const exact=await readFile(path);
  const base64=exact.toString('base64');
- check("staticFiles",[n,path,exact.length,exact.toString().match(/(?:vendor\/)?[a-zA-Z0-9.-]+-[A-Z0-9]{8}\.js/g)]);
- for(let i=0;i<base64.length;i+=1500)console.log('MTSTATIC '+n+' '+i+' '+base64.slice(i,i+1500));
+ check("staticFiles",[n+2,path,exact.length,exact.toString().match(/(?:vendor\/)?[a-zA-Z0-9.-]+-[A-Z0-9]{8}\.js/g)]);
+ for(let i=0;i<base64.length;i+=1500)console.log('MTSTATIC '+(n+2)+' '+i+' '+base64.slice(i,i+1500));
 }
 
 }

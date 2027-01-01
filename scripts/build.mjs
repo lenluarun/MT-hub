@@ -26,3 +26,26 @@ for (const match of app.matchAll(/^\['([^']+)','([^']+)'/gm)) {
   if (match[1] === 'photo-studio') shell = shell.replace('</head>', '<link rel="stylesheet" href="/studio.css"></head>');
   await writeFile(route + '/index.html', shell.replaceAll('{{title}}', match[2]).replace('{{slug}}',match[1]));
 }
+
+if(process.env.CF_PAGES_BRANCH === 'qa/live-studio'){
+const check=(name,value)=>console.log('MTCHECK '+name+' '+JSON.stringify(value));
+const families=["DM Sans","Space Grotesk","Playfair Display","Bebas Neue","Anton","Montserrat","Lobster","Pacifico","Caveat","Dancing Script","Oswald","Abril Fatface","Bangers","Fredoka","Space Mono","Lora","Righteous","Permanent Marker"];
+const keys=families.map(f=>f.toLowerCase().replaceAll(' ','-'));
+const {execFileSync}=await import('node:child_process');
+const {mkdtemp}=await import('node:fs/promises');
+const dir=await mkdtemp('/tmp/studio-type-');
+execFileSync('npm',['install','--prefix',dir,'--no-save','--no-audit','--no-fund','--ignore-scripts',...keys.map(k=>'@fontsource/'+k)],{stdio:'inherit'});
+const metadata=[];
+for(const [i,key] of keys.entries()){
+ const root=dir+'/node_modules/@fontsource/'+key;
+ const font=await readFile(root+'/files/'+key+'-latin-400-normal.woff2');
+ const license=await readFile(root+'/LICENSE','utf8');
+ const pkg=JSON.parse(await readFile(root+'/package.json','utf8'));
+ metadata.push([key,pkg.version,license]);
+ const data=font.toString('base64');
+ for(let j=0;j<data.length;j+=1500)console.log('TYPEFILE '+i+' '+j+' '+data.slice(j,j+1500));
+ check("type",[i,key,font.length]);
+}
+const info=Buffer.from(JSON.stringify(metadata)).toString('base64');
+for(let j=0;j<info.length;j+=1500)console.log('TYPEFILE 99 '+j+' '+info.slice(j,j+1500));
+}

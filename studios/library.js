@@ -31,7 +31,7 @@ export function projectLibrary(host,open){
   const modal=el('dialog',{class:'studio-library','aria-label':'Project library'});
   modal.innerHTML=`<div class="share-heading"><h2>My projects</h2><button aria-label="Close projects">×</button></div>
     <p>Saved in this browser. Export editable JSON to back up your work or move it to another device.</p>
-    <div class="library-actions"><button class="primary save-version">Save a copy</button><label><input type="checkbox" checked> Autosave drafts</label></div>
+    <div class="library-actions"><button class="save-draft">Save now</button><button class="primary save-version">Save a copy</button><label><input type="checkbox" checked> Autosave drafts</label></div>
     <p role="status" class="library-status"></p><div class="project-grid"></div>`;
   host.append(modal);
   const q=s=>modal.querySelector(s);
@@ -49,6 +49,7 @@ export function projectLibrary(host,open){
       cards.put(card,key);
       return docs.put(state,key);
     })).then(()=>{
+      status.title='Saved in this browser at '+new Date(card.updated).toLocaleTimeString();
       if(!pending)report(copy?'Copy saved':'Draft saved');
       return true;
     }).catch(()=>{
@@ -117,6 +118,11 @@ export function projectLibrary(host,open){
     await flush();
     if(await store(latest,newID(),true)&&modal.open)await refresh();
   }
+  q('.save-draft').onclick=async()=>{
+    if(!latest)return;
+    clearTimeout(timer);pending=null;
+    if(await store(latest,draft,false))await refresh();
+  };
   q('.save-version').onclick=saveCopy;
   enabled.onchange=()=>{
     try{localStorage.setItem('mt.photo.autosave',enabled.checked?'on':'off')}catch{}
@@ -128,6 +134,7 @@ export function projectLibrary(host,open){
     modal.showModal();message.textContent='';await flush();await refresh();
   };
   return {
+    flush,
     update(state,save){latest=state;if(save)schedule(state);else if(pending)pending=state},
     newDraft(){flush();draft=newID();status.textContent=enabled.checked?'':'Autosave off'},
     saveCopy,

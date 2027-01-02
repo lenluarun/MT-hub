@@ -1,3 +1,4 @@
+@import url('/fonts/faces.css');
 /* Photo Studio */
 #work .photo{--studio-paper:#fff;--studio-line:#e2e5ee;--studio-ink:#202234;--studio-accent:#ffda35;--violet:#6144cc;--soft:#f0edff;color:var(--studio-ink);font-family:var(--ui-font)}
 .photo :is(button,input,select,textarea){font-family:inherit}
@@ -292,4 +293,54 @@
   #work .photo .toolbar [data-open] svg{display:inline-flex}
   #work .photo .toolbar [data-open] span{display:none}
   #work .photo .toolbar{gap:3px}
+}
+
+/* Session controls and local type library */
+.photo .studio-bar .live-launch,.photo .invite-live{background:#f0edff;color:#5135b4;border:1px solid #d8cffb;flex:none}
+.photo .live-launch svg{width:17px;height:17px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round}
+.photo .studio-bar .live-launch:hover,.photo .invite-live:hover{background:#ded6fc}
+.photo.live-room .studio-bar .live-launch{background:#e4f7ee;border-color:#b8e5ca;color:#076947}
+.photo .live-launch[data-people]:after{content:attr(data-people);font:700 11px var(--ui-font);padding:3px;background:#fff;border-radius:5px}
+.photo .live-launch[data-status="Sync paused"]{background:#ffefca!important;color:#8d4904!important}
+.photo .invite-live{width:100%;font-size:14px;padding:10px;margin-bottom:10px}
+.photo .live-dialog{border:none;margin:auto;width:min(460px,94vw);max-height:92dvh;padding:23px;border-radius:20px;box-shadow:0 10px 80px #19234352}
+.photo .live-dialog::backdrop{background:#11172e80;backdrop-filter:blur(5px)}
+#work .photo .live-dialog h2{font:750 23px var(--ui-font);letter-spacing:-.75px;margin:0;flex:1}
+#work .photo .live-dialog p,.photo .role-card small{font:400 14px/1.5 var(--ui-font);color:#59647b;display:block;margin:12px 0}
+.photo .role-card{padding:14px;border:1px solid #e3e4ef;border-radius:12px;margin-block:10px;text-align:left;font-size:15px;background:#f7f8fd}
+.photo .role-card small{margin:3px 0 0;font-size:13px}
+.photo .copy-room,.photo .live-actions{display:flex;align-items:center;gap:7px;flex-wrap:wrap;margin-top:12px}
+#work .photo .copy-room input{flex:1;min-width:90px;margin:0;font:12px monospace;background:white;padding:10px;border:1px solid #dcddeb;border-radius:8px}
+.photo .live-dialog .live-primary,.photo .copy-room button,.photo .room-save{background:#6043ce;color:#fff;border:0}
+.photo .live-dialog .live-primary{padding:11px 17px}
+.photo .live-dialog .start-room{font-size:15px;width:100%;min-height:46px}
+.photo .live-dialog .room-end{color:#a62a45;margin-left:auto}
+.photo .live-dialog .live-primary:hover,.photo .copy-room button:hover,.photo .room-save:hover{background:#482cb5}
+#work .photo .live-dialog .people{font-weight:660;color:#096845}
+#work .photo .room-feedback:empty{margin:0}
+#work .photo .live-limits{font-size:13px}
+.photo.live-room .open-project,.photo.live-room label:has([data-paused]){opacity:.52}
+.photo .live-cursor{position:absolute;pointer-events:none;padding:4px 7px;font:600 11px var(--ui-font);background:var(--cursor);color:white;white-space:nowrap;border-radius:0 6px 6px 6px;z-index:3;transform:translate(10px,13px)}
+.photo .live-cursor:before{content:"";position:absolute;top:-13px;left:-10px;clip-path:polygon(0 0,100% 54%,56% 64%,31% 100%);background:var(--cursor);width:18px;height:19px}
+.photo .view-badge{background:#185744;border-radius:22px;padding:7px 12px;color:#cdffe5}
+.photo.live-viewer .viewer-bar{flex-wrap:wrap;gap:10px}
+.photo.live-viewer .viewer-bar strong{max-width:min(42vw,440px);overflow:hidden;white-space:nowrap;text-overflow:ellipsis}
+.photo .font-shelf{margin-top:20px;border-top:1px solid var(--studio-line)}
+.photo .face-grid{display:grid;gap:7px;margin-top:10px}
+#work .photo .face-grid button{font-weight:400;font-size:22px;color:#262637;padding:10px 12px;line-height:1.18;text-align:left;border-radius:10px;min-height:49px}
+#work .photo .face-grid button:hover{background:var(--soft);border-color:#b8a4f3}
+#work .photo .font-shelf input{width:100%;padding:10px}
+@media(max-width:1100px){
+  .photo .studio-bar .draft-status{display:none}
+  .photo .studio-bar .live-launch span{display:none}
+}
+@media(max-width:720px){
+  #work .photo .studio-bar .live-launch{position:relative;padding:5px;}
+  .photo .studio-bar .live-launch:after{position:absolute;top:-3px;right:-2px;min-width:13px;font-size:9px;background:#198368;color:#fff}
+  .photo .face-grid{grid-template-columns:repeat(2,minmax(0,1fr))}
+  #work .photo .face-grid button{font-size:18px}
+  .photo .live-dialog{padding:16px}
+  .photo .live-dialog button{min-height:40px}
+  .photo .live-dialog .room-end{margin-left:0}
+  #work .photo .live-dialog h2{font-size:21px}
 }

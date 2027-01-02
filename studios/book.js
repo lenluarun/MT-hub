@@ -18,6 +18,8 @@ export function createBook(host,canvas,{snapshot,restore,sync,embedded}){
   const history=[],future=[];
   let state={name:'',pages:[],index:0},loading=false;
   const library=embedded?null:projectLibrary(host,async data=>{
+    if(host.classList.contains('live-room'))throw Error('Leave the live session before opening another project.');
+    data.pages=data.pages.map(entry=>({...entry,json:JSON.stringify(withIds(JSON.parse(entry.json)))}));
     await load(data);
     // Undo must never overwrite a saved draft with the previously open project.
     history.length=0;
@@ -38,6 +40,7 @@ export function createBook(host,canvas,{snapshot,restore,sync,embedded}){
   function draw(save){
     if(embedded)return;
     library.update(state,save);
+    if(save)host.dispatchEvent(new Event('studio-edit'));
     const {index,pages}=state;
     q('.page-count').textContent=(index+1)+' / '+pages.length;
     q('[data-page=earlier]').disabled=index===0;
@@ -68,7 +71,10 @@ export function createBook(host,canvas,{snapshot,restore,sync,embedded}){
   }
   function capture(insert=false){
     if(loading)return;
-    const page=snapshot(),json=JSON.stringify(page);
+    const page=snapshot();
+    const previous=!insert&&state.pages[state.index];
+    page.pageId=previous&&JSON.parse(previous.json).pageId||crypto.randomUUID();
+    const json=JSON.stringify(page);
     const index=state.index+(insert?1:0);
     if(!insert&&json===state.pages[index]?.json&&page.name===state.name)return;
     const pages=state.pages.slice();
@@ -83,17 +89,28 @@ export function createBook(host,canvas,{snapshot,restore,sync,embedded}){
       state=next;
     }finally{loading=false}
   }
-  async function open(project,shared=false){
+  function withIds(page){
+    const seen=new Set();
+    page.pageId ||=crypto.randomUUID();
+    for(const obj of page.canvas.objects){
+      if(!obj.studioId||seen.has(obj.studioId))obj.studioId=crypto.randomUUID();
+      seen.add(obj.studioId);
+    }
+    return page;
+  }
+  async function open(project,shared=false,remote=false){
     const multi=project?.version===2;
     const items=multi?project.pages:[project];
     if(!Array.isArray(items)||!items.length||items.length>50||embedded&&items.length>1)throw Error('Choose a project with 1–50 pages, or a single page for embedded contents.');
-    items.forEach(validatePage);
+    items.forEach(validatePage);items.forEach(withIds);
     const pages=[];
     for(const item of items)pages.push({json:JSON.stringify(item),preview:await renderPage(item,thumbnail)});
     const index=Number.isInteger(project.current)&&project.current>=0&&project.current<pages.length?project.current:0;
     await load({pages,index,name:String(project.name||'Untitled design')});
-    library?.newDraft();
+    if(remote)history.length=0;
+    else library?.newDraft();
     commit(state,!shared);
+    if(remote)library?.update(state,true);
     sync();
   }
   async function go(index){
@@ -123,8 +140,8 @@ export function createBook(host,canvas,{snapshot,restore,sync,embedded}){
     let index=state.index;
     if(operation==='add'||operation==='copy'){
       if(pages.length>=50)throw Error('This project already has 50 pages.');
-      const blank={version:1,width:canvas.width,height:canvas.height,canvas:{background:'#ffffff',objects:[]},name:state.name};
-      const entry=operation==='add'?{json:JSON.stringify(blank),preview:await renderPage(blank,thumbnail)}:pages[index];
+      const blank={pageId:crypto.randomUUID(),version:1,width:canvas.width,height:canvas.height,canvas:{background:'#ffffff',objects:[]},name:state.name};
+      const entry=operation==='add'?{json:JSON.stringify(blank),preview:await renderPage(blank,thumbnail)}:{...pages[index],json:JSON.stringify({...asPage(pages[index],state.name),pageId:crypto.randomUUID()})};
       pages.splice(++index,0,entry);
     }else if(operation==='remove'){
       if(pages.length===1)return;
@@ -168,6 +185,10 @@ export function createBook(host,canvas,{snapshot,restore,sync,embedded}){
   };
   return {
     capture,open,documentData,
+    liveData(){
+      return {version:2,name:state.name,current:state.index,pages:state.pages.map(entry=>asPage(entry,state.name))};
+    },
+    flush:()=>library?.flush(),
     get canUndo(){return history.length>1},
     get canRedo(){return future.length>0},
     undo:()=>travel(false),redo:()=>travel(true),

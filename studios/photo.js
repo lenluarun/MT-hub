@@ -1,3 +1,5 @@
+import {liveControls,openLive} from './live.js';
+import {fonts,loadFace,fontPanel,pageFonts} from './fonts.js';
 import {createBook,validatePage} from './book.js';
 import {layerInspector} from './layers.js';
 import {elementLibrary} from './elements.js';
@@ -18,8 +20,11 @@ const fitSize=n=>Math.max(16,Math.min(4096,Math.round(Number(n)||1080)));
 const textLayer=(text,x,y,width,size,color)=>new Textbox(text,{left:x,top:y,width,fontSize:size,fill:color,fontFamily:'Arial',fontWeight:'bold',layerName:text.slice(0,30)});
 export async function mount(host,embedded=null){
   host.className='studio photo';
+  const session=!embedded&&new URLSearchParams(location.search).has('room')?await openLive(host):undefined;
+  if(session===null)return;
+  let closeLive;
   const fileLaunch=!embedded && /^#pick-[a-f0-9]{32}$/.test(location.hash);
-  const shared=!embedded&&location.hash.startsWith('#studio-')?await openShare(host):undefined;
+  const shared=session?.project||(!embedded&&location.hash.startsWith('#studio-')?await openShare(host):undefined);
   if(shared===null)return;
   const show=workspace(host);
   host.inert=true;
@@ -58,7 +63,7 @@ export async function mount(host,embedded=null){
 
   const expanded=new Set();
   props.addEventListener('toggle',event=>{const detail=event.target;if(detail.tagName==='DETAILS'&&detail.isConnected){const key=detail.querySelector('summary')?.textContent;if(detail.open)expanded.add(key);else expanded.delete(key)}},true);
-  FabricObject.customProperties=[...new Set([...(FabricObject.customProperties||[]),'layerName','smart','psdFolder','psdGroupKey','psdSource','adjustments','lockMovementX','lockMovementY','lockScalingX','lockScalingY','lockRotation','hasControls'])];
+  FabricObject.customProperties=[...new Set([...(FabricObject.customProperties||[]),'layerName','studioId','smart','psdFolder','psdGroupKey','psdSource','adjustments','lockMovementX','lockMovementY','lockScalingX','lockScalingY','lockRotation','hasControls'])];
   const c=new Canvas(q('.designstage canvas'),{width,height,backgroundColor:'#ffffff',preserveObjectStacking:true,enableRetinaScaling:false,selection:false});
   c.freeDrawingBrush=new PencilBrush(c);c.freeDrawingBrush.color=q('#brushColor').value;c.freeDrawingBrush.width=12;
   const active=()=>c.getActiveObject(),snap=()=>({version:1,width,height,psdGroups,name:q('#designName').value,canvas:c.toJSON()});
@@ -67,6 +72,14 @@ export async function mount(host,embedded=null){
     toggleDraw(false);c.setActiveObject(obj);c.requestRenderAll();sync();show('Edit');
   },record);
   shareDialog(host,c,snap,book);
+  fontPanel(host,family=>{
+    const obj=active();
+    if(obj instanceof Textbox){
+      obj.set({fontFamily:family,fontWeight:'normal',fontStyle:'normal'});
+      obj.setCoords();c.requestRenderAll();record();
+      notice.textContent=family+' applied.';
+    }else addType('Your headline',.085,{fontFamily:family,fontWeight:'normal'});
+  });
   elementLibrary(host,(name,create)=>{
     toggleDraw(false);
     const shape=create(extents()*.3,q('#elementColor').value);
@@ -143,7 +156,9 @@ export async function mount(host,embedded=null){
         const out=el('output',{},String(value));label.append(out);
         input.oninput=()=>{out.value=input.value};
       }
-      input.value=value;input.onchange=()=>{apply(type==='number'||type==='range'?Number(input.value):input.value);obj.setCoords();c.requestRenderAll();record()};label.append(input);props.append(label);
+      input.value=value;
+      if(title==='Font')for(const opt of input.options)opt.style.fontFamily='"'+opt.value+'"';
+      input.onchange=async()=>{if(title==='Font'){await loadFace(input.value);if(active()!==obj)return}apply(type==='number'||type==='range'?Number(input.value):input.value);obj.setCoords();c.requestRenderAll();record()};label.append(input);props.append(label);
     }
     if(obj instanceof FabricImage){
       const box=el('div',{class:'smart-tools'});props.append(box);
@@ -162,7 +177,7 @@ export async function mount(host,embedded=null){
     control('Layer folder','text',obj.psdFolder||'',v=>{obj.psdFolder=v.split('/').map(part=>part.trim()).filter(Boolean).join(' / ');obj.psdGroupKey=null});
     if(obj instanceof Textbox){
       control('Text content','textarea',obj.text,v=>obj.set('text',v));
-      control('Font','select',obj.fontFamily,v=>obj.set('fontFamily',v),{choices:['Arial','Georgia','Verdana','Courier New','Trebuchet MS','Impact','Times New Roman']});
+      control('Font','select',obj.fontFamily,v=>obj.set('fontFamily',v),{choices:fonts});
       control('Font size','number',Math.round(obj.fontSize),v=>obj.set('fontSize',Math.max(4,v)),{min:4,max:1000});
       control('Text alignment','select',obj.textAlign,v=>obj.set('textAlign',v),{choices:['left','center','right','justify']});
     }
@@ -212,7 +227,7 @@ export async function mount(host,embedded=null){
     for(const detail of props.querySelectorAll('details'))detail.open=expanded.has(detail.querySelector('summary').textContent);
   }
   async function restore(project){
-    validatePage(project);
+    validatePage(project);await pageFonts(project);
     busy=true;try{c.discardActiveObject();await c.loadFromJSON(project.canvas);
       for(const obj of c.getObjects())if(obj instanceof FabricImage&&obj.adjustments&&!obj.filters.length)refreshPixels(obj);
       psdGroups=project.psdGroups||[];size(project.width,project.height);q('#designName').value=String(project.name||'Untitled design');q('#transparent').checked=!c.backgroundColor;if(/^#[a-f0-9]{6}$/i.test(c.backgroundColor))q('#bg').value=c.backgroundColor;toggleDraw(false);c.requestRenderAll()}finally{busy=false;sync()}
@@ -280,7 +295,7 @@ export async function mount(host,embedded=null){
     text(){toggleDraw(false);add(textLayer('Your text',width*.12,height*.15,width*.68,extents()*.09,'#172323'));record();show('Edit')},
     draw(){toggleDraw(!c.isDrawingMode)},
     delete(){if(active()){c.remove(active());c.discardActiveObject();c.requestRenderAll();record()}},
-    async duplicate(){if(active()){const copy=await active().clone();copy.set({left:copy.left+16,top:copy.top+16});add(copy,(copy.layerName||copy.type)+' copy');record()}},
+    async duplicate(){if(active()){const copy=await active().clone();copy.set({studioId:crypto.randomUUID(),left:copy.left+16,top:copy.top+16});add(copy,(copy.layerName||copy.type)+' copy');record()}},
     async undo(){host.inert=true;try{await book.undo()}finally{host.inert=false}},
     async redo(){host.inert=true;try{await book.redo()}finally{host.inert=false}},
     async template(choice,mode='replace'){
@@ -413,6 +428,7 @@ export async function mount(host,embedded=null){
   window.addEventListener('keydown',keys);
   c.on('object:added',({target})=>{
     if(!target)return;
+    if(!target.studioId)target.studioId=crypto.randomUUID();
     target.set({cornerColor:'#ffffff',cornerStrokeColor:'#6549db',borderColor:'#6549db',cornerStyle:'circle',transparentCorners:false,cornerSize:10,touchCornerSize:30});
   });
   c.on('object:modified',record);c.on('text:editing:exited',record);c.on('path:created',({path})=>{path.layerName='Brush stroke';record()});
@@ -441,7 +457,7 @@ export async function mount(host,embedded=null){
       await book.open(shared,true);
       const top=c.getObjects().findLast(obj=>obj.visible);
       if(top)c.setActiveObject(top);
-      show('Edit');notice.textContent='Editing a separate copy. The original stays unchanged.';
+      show('Edit');notice.textContent=session?'Live editing is on.':'Editing a separate copy. The original stays unchanged.';
     }else if(fileLaunch){
       commands.blank();
       q('#images').dataset.openDesign='true';
@@ -451,5 +467,6 @@ export async function mount(host,embedded=null){
     }else await commands.template('Alpine journal');
   }catch(err){notice.textContent=err.message;q('#designName').value='Untitled design';record()}
   host.inert=false;
-  return ()=>{disposed=true;book.dispose();show.dispose();window.removeEventListener('paste',paste);closeCleanup?.();window.removeEventListener('keydown',keys);observer.disconnect();c.dispose()};
+  if(!embedded)closeLive=liveControls(host,c,book,session);
+  return ()=>{disposed=true;closeLive?.();book.dispose();show.dispose();window.removeEventListener('paste',paste);closeCleanup?.();window.removeEventListener('keydown',keys);observer.disconnect();c.dispose()};
 }

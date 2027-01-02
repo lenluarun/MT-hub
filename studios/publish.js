@@ -1,9 +1,11 @@
+import {pageFonts} from './fonts.js';
 import {StaticCanvas,FabricImage} from 'fabric';
 import {refreshPixels} from './adjust.js';
 import {el,save,safeName,toBlob} from './common.js';
 
 // Render from a frozen snapshot, so previews and exports never change editor selection.
 export async function renderPage(page,work){
+  await pageFonts(page);
   const board=new StaticCanvas(null,{width:page.width,height:page.height,enableRetinaScaling:false,renderOnAddRemove:false});
   try{
     await board.loadFromJSON(page.canvas);

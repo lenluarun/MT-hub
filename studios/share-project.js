@@ -1,3 +1,4 @@
+import {looks} from './finishes.js';
 // Shared links are untrusted. Construct a limited Fabric document, never hydrate
 // arbitrary class names, nested resources or canvas options from the URL.
 const fields={
@@ -7,6 +8,7 @@ const fields={
 };
 const color=value=>typeof value==='string'&&/^(#[a-f0-9]{3,8}|[a-z]{1,20}|rgba?\([0-9., %]+\))$/i.test(value);
 function check(ok){if(!ok)throw Error('This design cannot be shared by link. Use an editable JSON export.')}
+const validId=value=>typeof value==='string'&&/^[0-9a-f-]{36}$/.test(value);
 function numeric(value){return Number.isFinite(value)&&Math.abs(value)<=65536}
 function pick(source,keys,test=numeric){
   return Object.fromEntries(keys.split(' ').filter(k=>test(source[k])).map(k=>[k,source[k]]));
@@ -24,6 +26,7 @@ function paint(value){
 function layer(obj,mask=false){
   check((mask?['Rect','Ellipse']:['Textbox','Image','Rect','Triangle','Polygon','Ellipse','Path']).includes(obj.type));
   const out={type:obj.type};
+  if(validId(obj.studioId))out.studioId=obj.studioId;
   for(const [type,keys] of Object.entries(fields)){
     Object.assign(out,pick(obj,keys,v=>type==='number'?numeric(v):typeof v===type&&(type!=='string'||v.length<=512)));
   }
@@ -34,8 +37,8 @@ function layer(obj,mask=false){
     check(typeof obj.src==='string'&&/^data:image\/(png|webp|jpeg|avif|gif|bmp);base64,[a-z0-9+/=]+$/i.test(obj.src));
     out.src=obj.src;
     if(obj.adjustments){
-      const adjustments=pick(obj.adjustments,'brightness contrast saturation vibrance blur hue gamma pixelate sharpen',v=>numeric(v)&&Math.abs(v)<=180);
-      if(['Original','Monochrome','Sepia','Negative','Vintage','Kodachrome','Technicolor','Polaroid','Brownie'].includes(obj.adjustments.look))adjustments.look=obj.adjustments.look;
+      const adjustments=pick(obj.adjustments,'brightness contrast saturation vibrance blur hue gamma pixelate sharpen strength',v=>numeric(v)&&Math.abs(v)<=180);
+      if(looks.includes(obj.adjustments.look))adjustments.look=obj.adjustments.look;
       out.adjustments=adjustments;
     }
   }
@@ -61,7 +64,7 @@ function layer(obj,mask=false){
 export function portableProject(project){
   check(project.version===1&&typeof project.name==='string'&&Array.isArray(project.canvas?.objects)&&project.canvas.objects.length<=250);
   check([project.width,project.height].every(n=>Number.isInteger(n)&&n>=16&&n<=4096));
-  return {version:1,width:project.width,height:project.height,name:project.name.slice(0,160),
+  return {version:1,...(validId(project.pageId)?{pageId:project.pageId}:{}),width:project.width,height:project.height,name:project.name.slice(0,160),
     canvas:{background:color(project.canvas.background)?project.canvas.background:'',objects:project.canvas.objects.map(obj=>layer(obj))}};
 }
 

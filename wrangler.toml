@@ -1,3 +1,8 @@
 name = "dev-use"
 pages_build_output_dir = "./dist"
 compatibility_date = "2026-06-01"
+
+[[durable_objects.bindings]]
+name = "STUDIO_ROOMS"
+class_name = "StudioRoom"
+script_name = "mt-hub-studio-rooms"

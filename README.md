@@ -14,6 +14,8 @@ npm start
 
 Open http://localhost:3000. The committed dist directory can also be served directly. The build generates individual /tools/ routes for static hosts.
 
+The [feature guide](https://mt-hub.lenlu.me/guide/) covers all 17 tools. Open **Guide** in Photo Studio, press **?** outside a text field, or tap the help icon near zoom on a phone. Search by task and use the topic's button to open the corresponding panel. The [in-editor guide](https://mt-hub.lenlu.me/tools/photo-studio/?guide=1) and printable reference share the instructions in `studios/guide-content.mjs`.
+
 ## What’s new in 2.0
 
 Press **Ctrl + K** or **⌘ + K** to search all 17 tools. Use the arrow keys and Enter to open a result. The switcher keeps recent tool names in this browser. Use **Clear** in the switcher to remove them. The home page includes a captioned 40-second demo that loads on demand. Choose **Open Photo Studio** to start with the Ascent cover.
@@ -69,6 +71,10 @@ Use the strip below the canvas to add, duplicate, reorder and delete pages. Clic
 The video module uses [Mediabunny](https://github.com/Vanilagy/mediabunny) under the [Mozilla Public License 2.0](https://mozilla.org/MPL/2.0/). Its exact source package is pinned in package-lock.json.
 
 ## Photo Studio layers and links
+
+Use **Canvas → Selection & guides** to set the selection color, enlarge the handles, enable smart guides, or snap rotation to 15° increments. Preferences stay in the current browser. Drag a corner to scale, a side to adjust one axis, or the circular arrow to rotate. Zoom in for small layers. Smart guides align edges and centers while dragging. Snap to grid takes priority. Hold Alt or Option to suspend snapping during a move.
+
+Under **Edit → Resize layer**, enter exact dimensions, keep or release proportions, fit a layer to its page, or rotate by a quarter turn. Measurements are in design pixels before rotation. The overlay and guides are excluded from exports and shared previews. Run `python3 tests/selection.py` against the local server or pass a deployment origin to test the same workflow there.
 
 On screens at least 1100 px wide, **Layers** stays beside the canvas. On smaller screens, open **Layers** from the tool rail. Use the magnifier to inspect the selected layer, drag a row or use the arrows to change its position, and use the eye and padlock to change visibility or lock canvas transforms. A transform lock still allows edits in the inspector.
 

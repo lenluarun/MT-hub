@@ -1,4 +1,6 @@
 import {stickers} from './stickers.js';
+import {selectionTools,resizePanel} from './selection.js';
+import {studioGuide} from './guide.js';
 import {liveControls,openLive} from './live.js';
 import {fonts,loadFace,fontPanel,pageFonts} from './fonts.js';
 import {createBook,validatePage} from './book.js';
@@ -65,7 +67,8 @@ export async function mount(host,embedded=null){
   const expanded=new Set();
   props.addEventListener('toggle',event=>{const detail=event.target;if(detail.tagName==='DETAILS'&&detail.isConnected){const key=detail.querySelector('summary')?.textContent;if(detail.open)expanded.add(key);else expanded.delete(key)}},true);
   FabricObject.customProperties=[...new Set([...(FabricObject.customProperties||[]),'layerName','studioId','smart','psdFolder','psdGroupKey','psdSource','adjustments','lockMovementX','lockMovementY','lockScalingX','lockScalingY','lockRotation','hasControls'])];
-  const c=new Canvas(q('.designstage canvas'),{width,height,backgroundColor:'#ffffff',preserveObjectStacking:true,enableRetinaScaling:false,selection:false});
+  const c=new Canvas(q('.designstage canvas'),{width,height,backgroundColor:'#ffffff',preserveObjectStacking:true,enableRetinaScaling:false,enablePointerEvents:true,selection:false});
+  const selection=selectionTools(host,c);
   c.freeDrawingBrush=new PencilBrush(c);c.freeDrawingBrush.color=q('#brushColor').value;c.freeDrawingBrush.width=12;
   const active=()=>c.getActiveObject(),snap=()=>({version:1,width,height,psdGroups,name:q('#designName').value,canvas:c.toJSON()});
   const book=createBook(host,c,{snapshot:snap,restore,sync,embedded});
@@ -111,12 +114,12 @@ export async function mount(host,embedded=null){
     const available=Math.max(70,outer.clientWidth-24),high=Math.max(100,outer.clientHeight-24);
     const scale=zoom*Math.min(available/width,high/height);
     c.setDimensions({width:Math.max(1,Math.floor(width*scale))+'px',height:Math.max(1,Math.floor(height*scale))+'px'},{cssOnly:true});
-    outer.style.setProperty('--grid-px',String(scale*20)+'px');c.calcOffset();
+    outer.style.setProperty('--grid-px',String(scale*20)+'px');c.calcOffset();c.requestRenderAll();
   }
   function size(w,h){width=fitSize(w);height=fitSize(h);q('#dw').value=width;q('#dh').value=height;c.setDimensions({width,height});fit()}
   function add(obj,name){obj.layerName=name||obj.layerName||obj.type;c.add(obj);c.setActiveObject(obj);c.requestRenderAll()}
   const extents=()=>Math.min(width,height);
-  function toggleDraw(on){c.isDrawingMode=on;a('draw').setAttribute('aria-pressed',on);a('draw').textContent=on?'Finish drawing':'Draw with brush'}
+  function toggleDraw(on){c.isDrawingMode=on;c.requestRenderAll();a('draw').setAttribute('aria-pressed',on);a('draw').textContent=on?'Finish drawing':'Draw with brush'}
   const updateLooks=prepareLooks(host);
   const updateFinishes=layerFinishes(host,active,()=>{c.requestRenderAll();record()});
   const strength=q('#strength');
@@ -169,6 +172,7 @@ export async function mount(host,embedded=null){
       pad.append(nudge);
     }
     props.append(pad);
+    resizePanel(props,obj,c,record);
     function control(title,type,value,apply,extra={}){
       const label=el('label',{},title),input=el(type==='select'?'select':type==='textarea'?'textarea':'input',{'aria-label':title});
       if(type==='select'){input.append(...extra.choices.map(x=>el('option',{},x)))}else if(type!=='textarea'){input.type=type;for(const [k,v] of Object.entries(extra))input.setAttribute(k,v)}
@@ -439,7 +443,11 @@ export async function mount(host,embedded=null){
   q('#format').onchange=()=>{q('.noteformat').textContent=formats[q('#format').value];q('#qualitywrap').hidden=!['JPEG','WebP'].includes(q('#format').value)};q('#format').onchange();
 
   q('#viewZoom').onchange=e=>{zoom=Number(e.target.value);fit()};
-  c.on('object:moving',({target})=>{if(snapGrid&&target){target.set({left:Math.round(target.left/20)*20,top:Math.round(target.top/20)*20})}});
+  c.on('object:moving',event=>{
+    const {target,e}=event;
+    if(snapGrid&&target&&!e.altKey)target.set({left:Math.round(target.left/20)*20,top:Math.round(target.top/20)*20});
+    selection.align(event,snapGrid);
+  });
   function keys(event){
     if(host.hidden||host.inert||document.querySelector("dialog[open]")||event.target.closest('input,select,textarea,[contenteditable=true]')||active()?.isEditing||busy)return;
     const mod=event.ctrlKey||event.metaKey,k=event.key.toLowerCase();
@@ -453,7 +461,6 @@ export async function mount(host,embedded=null){
   c.on('object:added',({target})=>{
     if(!target)return;
     if(!target.studioId)target.studioId=crypto.randomUUID();
-    target.set({cornerColor:'#ffffff',cornerStrokeColor:'#6549db',borderColor:'#6549db',cornerStyle:'circle',transparentCorners:false,cornerSize:10,touchCornerSize:30});
   });
   c.on('text:changed',typingChanged);
   c.on('object:modified',record);c.on('text:editing:exited',record);c.on('path:created',({path})=>{path.layerName='Brush stroke';record()});
@@ -493,7 +500,9 @@ export async function mount(host,embedded=null){
   }catch(err){notice.textContent=err.message;q('#designName').value='Untitled design';record()}
   host.inert=false;
   if(!embedded)closeLive=liveControls(host,c,book,session);
+  const closeGuide=embedded?null:studioGuide(host,show);
   return ()=>{
+    closeGuide?.();
     flushTyping();document.removeEventListener('visibilitychange',onVisibility,true);window.removeEventListener('pagehide',flushTyping,true);
     disposed=true;closeLive?.();book.dispose();show.dispose();window.removeEventListener('paste',paste);closeCleanup?.();window.removeEventListener('keydown',keys);observer.disconnect();c.dispose();
   };

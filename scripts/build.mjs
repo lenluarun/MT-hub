@@ -1,3 +1,4 @@
+import "./guide.mjs";
 import { build } from 'esbuild';
 import { copyFile, mkdir, readFile, writeFile, readdir, unlink } from 'node:fs/promises';
 

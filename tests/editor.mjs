@@ -20,7 +20,7 @@ export async function checkEditor(page){
   };
   await ready();
   assert.equal(await count(),6);
-  assert.equal(await query('[data-template]').count(),20);
+  assert.equal(await query('[data-template]').count(),36);
   assert.equal(await query('[data-shape]').count(),68);
   assert.equal(await query('[data-look]').count(),23);
   await panel('Looks');

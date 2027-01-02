@@ -141,7 +141,9 @@ with sync_playwright() as pw:
     assert data['pages'][0]['canvas']['objects'][0]['layerName'] == 'QR code'
     click('Delete page')
     count('1 / 1')
-    p.set_input_files('#project', project)
+    # Playwright stores downloads under extensionless UUIDs. Reopen with the browser's filename.
+    p.set_input_files('#project', {'name': 'Field journal.json', 'mimeType': 'application/json',
+                                   'buffer': project.read_bytes()})
     count('1 / 2')
     click('Share')
     p.check('.scope input')

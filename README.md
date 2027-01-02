@@ -36,6 +36,7 @@ python3 tests/studios.py
 python3 tests/photo_cleanup.py
 python3 tests/photo_sharing.py
 python3 tests/photo_pages.py
+node tests/reconcile.mjs
 ~~~
 
 To use a system Chromium installation, set CHROMIUM_BIN to its executable path. The receipt image fixture uses the DejaVu Sans font. The publishing test uses ffprobe when available to check video dimensions and duration.
@@ -71,13 +72,28 @@ The video module uses [Mediabunny](https://github.com/Vanilagy/mediabunny) under
 
 On screens at least 1100 px wide, **Layers** stays beside the canvas. On smaller screens, open **Layers** from the tool rail. Use the magnifier to inspect the selected layer, drag a row or use the arrows to change its position, and use the eye and padlock to change visibility or lock canvas transforms. A transform lock still allows edits in the inspector.
 
-**Templates** includes 20 editable designs. Choose **Current page** to replace the artwork with an undoable change, **New page** to keep your design, or **Add as layers** to stack a template over the existing page. The **Ascent cover** template uses an AI-generated alpine portrait and seven editable layers.
+**Templates** includes 36 editable designs. Select **New** to browse the 16 latest designs, including invitations, event posters and social posts. Choose **Current page** to replace the artwork with an undoable change, **New page** to keep your design, or **Add as layers** to stack a template over the existing page. The **Ascent cover** template uses an AI-generated alpine portrait and seven editable layers.
+
+**Text** previews 25 font choices. Type a name to filter the list, then choose a face to style the selected text or add a heading. The 18 bundled Latin fonts are served locally. See `dist/fonts/LICENSES.txt` for the licenses. **Stickers** offers 36 searchable designs in four categories. Each sticker becomes an image layer you can move, resize and apply effects to.
 
 **Elements** offers 68 searchable graphics in six categories, a color picker and photo imports. Select a photo and open **Effects** for 23 previews including Original. Adjust intensity for color grades and duotones. Layer styles also work on text and shapes. **Edit layer** includes one-pixel movement controls, **Fill canvas** and **Reset crop**.
 
 Use the selected layer's preview to inspect it alone or in its page position. Switch between a checkerboard, dark and white backgrounds. The arrows browse layers without changing the artwork. On a phone, tap **More** for all tools, swipe the handle to resize the panel or close the panel to focus on the canvas. Tap a tool to reopen it.
 
 To run the editor regression checks, install Playwright for Node and its Chromium browser, start the built site locally on port 3000, then run `node tests/editor.mjs` in a second terminal.
+
+### Live editing and autosave
+
+Choose **Collaborate** or **Share → Collaborate live**, then **Start live session**. This shares all pages. Anyone with a link can use it and forward it.
+
+- **Copy editor link** gives access to editable layers, hidden content and original photos. Editors can invite others. Smart objects are shared as images. Export editable JSON first to preserve the originals.
+- **Copy viewer link** shows live page previews and lets people download rendered pages up to 1920 px on the longest side. The service sends viewers the design name and flat images only.
+- Edits save automatically. A badge shows the participant count. Editors can see each other’s pointers. Changes to separate layers and properties merge automatically. When two edits overlap, choose **Keep mine** or **Use shared edit**. Receiving a remote edit resets local undo history.
+- If disconnected, keep the tab open while it reconnects. Wait for **Live · Saved** before closing it. **Projects → Save now** saves a draft in this browser. The local draft setting is independent of live saving. Reopen the editor link to rejoin a live session.
+- **Leave** keeps a local copy open. **End session**, available in the creating browser, invalidates both links. Links expire seven days after creation. Saved local drafts and previously downloaded copies remain.
+- Cloudflare stores the compressed editable design and viewer previews in separate records that the service can read. The combined upload limit is 8 MiB, with a 24 MiB uncompressed limit per version. A room supports 32 simultaneous WebSocket connections. The service uses anonymous link access, so only share editor links with trusted people.
+
+### Snapshot links
 
 Open **Share** and optionally select **Include all pages**. Otherwise only the current page is shared. Choose the recipient's access, then select **Create link** and **Copy link**. Each link is a snapshot. Anyone with the link can forward it.
 
@@ -91,6 +107,10 @@ On a static host, links encode the compressed snapshot in the URL fragment. Thes
 ## Cloudflare Pages
 
 Connect this repository to a Pages project with production branch `main`, root directory at the repository root, build command `npm run build`, and output directory `dist`. Use Node.js 22. The checked-in Wrangler configuration declares the static Pages output directory. Direct tool URLs resolve to generated HTML pages.
+
+For live collaboration, deploy the private Worker first with `npx wrangler deploy --config collaboration/wrangler.toml`. The Pages configuration binds `STUDIO_ROOMS` to the Worker’s `StudioRoom` class. Deploy the Pages app and `functions/api/rooms.js` on the same Cloudflare account. Use a separate Worker and binding for isolated staging. Apply appropriate traffic limits to room creation on public deployments. The local static server supports snapshots. Live rooms require the Worker and Pages Function.
+
+Run `python3 tests/creative.py` with the local server running. To check live editing, run `python3 tests/collaboration.py https://your-deployed-host` with your deployment origin. This creates a temporary sample room and ends it after the test.
 
 For optional seven-day short links, deploy the repository including `functions/api/photo.js` and bind a dedicated Workers KV namespace as `PHOTO_SHARES` in the Pages project. Add the binding to the existing Wrangler configuration with your namespace ID and redeploy. Use a separate namespace for preview deployments. Without this binding the editor offers self-contained links. KV may take a minute or more to propagate a new link. No account is required to create or read links, so set appropriate rate limits for `POST /api/photo` before enabling public uploads.
 

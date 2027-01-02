@@ -4,6 +4,7 @@ import {gallery} from './gallery.js';
 import {mountControls} from './studio-controls.js';
 
 const icons = {
+  Stickers:'M12 3a9 9 0 1 0 9 9V8l-5-5z M15 3v6h6 M8 11v1m5-1v1m-5 3q3 4 7 0',
   Templates: 'M3 4h18v16H3z M10 4v16 M10 11h11',
   Canvas: 'M4 8V4h4 M16 4h4v4 M20 16v4h-4 M8 20H4v-4',
   Elements: 'M3 4h9v9H3z M16 11a5 5 0 1 1-4 5',
@@ -22,7 +23,7 @@ const panel=(name,contents)=>'<section class="tool-panel" data-section="'+name+'
 const upload=(id,title,types,multiple='')=>'<label class="filebutton">'+title+'<input id="'+id+'" type="file" accept="'+types+'" '+multiple+'></label>';
 export const templates=collection.map(([title])=>title);
 const labels={Looks:'Effects'};
-const panelOrder=['Templates','Elements','Text','Layers','Looks','Edit','Draw','Canvas','Palette','Cleanup','Export'];
+const panelOrder=['Templates','Elements','Text','Layers','Looks','Stickers','Edit','Draw','Canvas','Palette','Cleanup','Export'];
 export function workspace(host){
   const rail=panelOrder.map(name=>[name,icons[name]]).map(([name,path])=>'<button data-panel="'+name+'"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="'+path+'"/></svg>'+(labels[name]||name)+'</button>').join('');
   const cards=templates.map((name,i)=>'<button class="template-card" title="'+name+'" data-template="'+i+'"><span class="cover cover-'+i+'" aria-hidden="true"></span><span>'+name+'</span></button>').join('');
@@ -35,6 +36,7 @@ export function workspace(host){
   ${panel('Templates','<div class="library-search"><input type="search" aria-label="Search templates" placeholder="Search templates"></div><div class="categories"></div><label class="template-mode">Apply to<select id="templateMode" aria-label="Template destination"><option value="replace">Current page</option><option value="new">New page</option><option value="overlay">Add as layers</option></select></label><div class="card-grid">'+cards+'</div><p class="empty-library" hidden>No designs match this search.</p>')}
   ${panel('Canvas','<label>Canvas preset<select id="preset"></select></label><div class="pair"><label>Width (px)<input id="dw" type="number" min="16" max="4096"></label><label>Height (px)<input id="dh" type="number" min="16" max="4096"></label></div>'+button('resize','Resize canvas')+'<div class="pair"><label>Background<input id="bg" type="color" value="#ffffff"></label><label><input id="transparent" type="checkbox"> Transparent</label></div><div class="row">'+button('grid','Grid')+button('snap','Snap to grid')+'</div><h3>Project</h3><div class="row">'+upload('project','Open project','.json')+upload('psdFile','Open PSD','.psd')+button('blank','New blank design')+button('flatten','Flatten canvas')+'</div>')}
   ${panel('Elements',upload('images','Import photos','image/png,image/jpeg,image/webp,image/avif,image/gif,image/bmp','multiple')+'<details class="qr-maker"><summary>QR code</summary><label>Link or text<input id="qrContent" type="text" maxlength="500" placeholder="https://"></label>'+button('qr','Add QR code')+'</details><h3>Graphics</h3><div class="element-tools"><input type="search" id="findShape" placeholder="Find a shape" aria-label="Find a shape"><input id="elementColor" type="color" aria-label="Shape color" value="#fbd43b"></div><div class="studio-chips element-chips"></div><div class="shape-grid"></div><p hidden class="shape-empty">No matching shapes.</p>')}
+  ${panel('Stickers','<input type="search" placeholder="Search stickers" aria-label="Search stickers"><div class="sticker-categories"></div><div class="sticker-grid"></div><p hidden>No stickers match your search.</p>')}
   ${panel('Text','<div class="type-grid">'+button('text','Add text')+button('display','Display title')+button('subtitle','Subtitle')+button('caption','Caption')+button('quote','Pull quote')+'</div>')}
   ${panel('Draw','<label>Brush color<input id="brushColor" type="color" value="#172323"></label><label>Brush width<input id="brushWidth" type="number" min="1" max="160" value="12"></label>'+button('draw','Draw with brush'))}
   ${panel('Edit','<div id="properties"></div>')}

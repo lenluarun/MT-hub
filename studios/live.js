@@ -109,13 +109,15 @@ export function liveControls(host,canvas,book,initial){
     host.classList.remove('live-room');host.removeEventListener('studio-edit',edited);
     for(const b of host.querySelectorAll('[data-paused]')){b.disabled=false;delete b.dataset.paused}
     history.replaceState(null,'',location.pathname);
+    room=null;
+    delete launch.dataset.people;
     delete host.dataset.revision;
+    for(const marker of host.querySelectorAll('.live-cursor'))marker.remove();
     show('Collaborate');
     if(dialog.open)dialog.close();
     q('.live-start').hidden=false;q('.live-started').hidden=true;message.textContent='';
     q('.live-invites').replaceChildren();
     q('.notice').textContent='Session ended. Your local copy is still open.';
-    room=null;
   }
   const locked=()=>host.hidden||host.inert||editing||canvas.getActiveObject()?.isEditing||canvas._currentTransform||q('dialog[open]:not(.live-dialog)');
   async function update(data){
@@ -149,6 +151,7 @@ export function liveControls(host,canvas,book,initial){
     let wait=150;
     try{
       if(remote){
+        if(locked()){wait=450;return}
         remote=false;
         const data=await read(room);
         if(!room||stopped)return;
@@ -256,7 +259,7 @@ export function liveControls(host,canvas,book,initial){
     q('.live-start').hidden=false;q('.live-started').hidden=true;message.textContent='';
     q('.notice').textContent='You are working on a local copy.';
   };
-  host.addEventListener('input',e=>{if(e.target.matches('input,textarea'))editing=true});
+  host.addEventListener('input',e=>{if(e.target.matches('#properties input,#properties textarea,#designName,#strength'))editing=true});
   for(const name of ['change','focusout'])host.addEventListener(name,()=>{editing=false},true);
   function beforeUnload(e){if(dirty){e.preventDefault();e.returnValue=''}}
   window.addEventListener('beforeunload',beforeUnload);

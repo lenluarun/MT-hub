@@ -1,3 +1,4 @@
+import {loadFace} from './fonts.js';
 import {Rect, Ellipse, Polygon, Textbox, FabricImage, Gradient} from 'fabric';
 import {readData} from './common.js';
 import {alpineLayers} from './alpine.js';
@@ -24,7 +25,23 @@ export const collection=[
   ['Out of office','Travel','Headline'],
   ['Future forms','Editorial','Robotics'],
   ['Saturday market','Events','Headline'],
-  ['Take the lead','Social','Athlete']
+  ['Take the lead','Social','Athlete'],
+  ["Brunch club", "Events", "Headline", "Lobster"],
+  ["Flash deal", "Social", "Headline", "Bangers"],
+  ["Garden wedding", "Events", "Headline", "Dancing Script"],
+  ["Run local", "Events", "Headline", "Bebas Neue"],
+  ["Vinyl night", "Events", "Headline", "Righteous"],
+  ["Objects", "Business", "Headline", "Playfair Display"],
+  ["Matcha café", "Business", "Headline", "Fredoka"],
+  ["Birthday wishes", "Events", "Headline", "Pacifico"],
+  ["Alpine escape", "Travel", "Headline", "Permanent Marker"],
+  ["Thank you note", "Social", "Headline", "Caveat"],
+  ["Creative portfolio", "Business", "Headline", "Space Grotesk"],
+  ["Coffee menu", "Business", "Headline", "Lora"],
+  ["Full bloom", "Events", "Headline", "Righteous"],
+  ["Book club", "Social", "Headline", "Abril Fatface"],
+  ["Now hiring", "Business", "Headline", "Anton"],
+  ["Dream on", "Social", "Headline", "Pacifico"]
 ];
 const photos=new Map();
 function asset(url){
@@ -37,6 +54,9 @@ function asset(url){
 export async function compose(index,w,h){
   if(index===0)return alpineLayers(w,h);
   if(index===4)return summitLayers(w,h);
+  const family=collection[index]?.[3];
+  if(family)await loadFace(family);
+  const face={fontFamily:family,fontWeight:'normal',charSpacing:0};
   const items=[],s=Math.min(w,h),unit=Math.min(w,h*.85);
   const ink='#1c1b22',paper='#fff8eb',cream='#f6ebd8',forest='#133d34',lemon='#f6ff6f';
   function put(obj,layerName){obj.set({layerName,strokeWidth:0});items.push(obj);return obj}
@@ -164,6 +184,92 @@ export async function compose(index,w,h){
       base('#162d51');await image('Athlete','/studio/summit.webp',0,0,1,.719);
       box('Stripe',0,.715,1,.015,'#ffd129');title('TAKE THE LEAD',.78,.107,paper,{fontStyle:'italic'});
       note('MOVE WITH PURPOSE',.918,'#ffd129');break;
+    case 20:
+      base('#cfecff');note('SATURDAY    /    10 AM',.066,'#103b8a',true);
+      title('Brunch Club',.13,.157,'#103b8a',{...face,...mid});
+      circle('Plate',.5,.565,.649,paper);circle('Pancake',.5,.565,.522,'#a85719');circle('Maple',.5,.545,.491,'#faac4b');
+      box('Butter',.44,.46,.138,.093,'#fff296',.014).set({angle:10});
+      note('ORANGE STREET   •   TABLE FOR TWO',.912,'#103b8a',true);break;
+    case 21:
+      base('#fc453f');flower(.5,.45,.9,'#ffe249',20,.407);
+      title('FLASH\nDEAL!',.232,.249,ink,{...face,...mid,lineHeight:.86});
+      box('Offer',.12,.826,.76,.094,ink,.046);note('TODAY ONLY    /    30% OFF',.858,paper,true);break;
+    case 22:
+      base('#f7e6dc');box('Frame',.046,.034,.908,.932,'#8b3a39',.29);
+      note('SAVE THE DATE',.134,cream,true);
+      flower(.5,.273,.135,'#f2b7ba',8,.25);
+      title('Mira\n& Eli',.346,.157,cream,{...face,...mid,lineHeight:1});
+      note('24   /   05   /   28',.74,cream,true);note('LAKEVIEW GARDEN',.798,cream,true);break;
+    case 23:
+      base('#101421');note('THE HOME STRETCH',.056,lemon);
+      title('RUN\nLOCAL',.107,.233,lemon,{...face,lineHeight:.94});
+      for(let i=0;i<5;i++)box('Lane '+(i+1),.06,.687+i*.043,.88,.024,i===1?'#ff5e39':paper,.012);
+      note('5K   •   SUNDAY   •   MEET AT 8',.932,paper);break;
+    case 24:
+      base('#ecd8f6');circle('Record',.5,.445,.737,ink);circle('Label',.5,.445,.32,'#ff622e');
+      circle('Center',.5,.445,.038,cream);
+      note('AN EVENING OF VINYL',.059,ink,true);
+      title('Side B',.737,.176,ink,{...face,...mid});note('LISTENING SESSION    /    03',.933,ink,true);break;
+    case 25:
+      base('#fff1df');note('ATELIER   /   NEW SEASON',.055,ink);
+      box('Backdrop',.065,.14,.87,.49,'#ff8758');
+      for(let i=0;i<4;i++)box('Column '+(i+1),.13+i*.195,.206,.153,.424,grad('#ffcc8c','#8b3428'),.077);
+      title('Objects',.67,.174,'#6a3429',face);rule(.863,ink);note('FURNITURE   +   LIGHTING',.906,ink);break;
+    case 26:
+      base('#214c43');note('THE DAILY PRESS',.068,paper,true);
+      title('Matcha',.144,.198,'#ceea89',{...face,...mid});
+      circle('Handle',.747,.57,.26,'#ffdf95');circle('Cutout',.747,.57,.175,forest);
+      circle('Cup',.453,.57,.485,cream);circle('Tea',.453,.57,.412,'#8da944');
+      flower(.453,.57,.225,paper,7,.137);note('ICED   /   CLASSIC   /   OAT',.876,paper,true);break;
+    case 27:
+      base('#fff9d8');note('MAKE A WISH',.081,ink,true);
+      for(let i=0;i<5;i++)flower(.11+i*.196,i%2?.264:.206,i%2?.155:.122,['#583fd3','#ec6792','#ec802e','#618e48','#bf73eb'][i],5,.256);
+      title('Happy\nBirthday',.374,.157,'#5b3dd8',{...face,...mid,lineHeight:1.04});
+      note('COME FOR CAKE AT FOUR',.862,ink,true);break;
+    case 28:
+      base('#19348f');note('WANDER   /   ISSUE 12',.044,paper);
+      await image('Mountain landscape','/studio/alpine.webp',.055,.113,.89,.622);
+      title('Alpine escape',.751,.119,cream,{...face,...mid});
+      note('ITALY     /     TRAVEL NOTES',.92,paper,true);break;
+    case 29:
+      base(grad('#fde2a4','#f89bb6'));note('GRATEFUL FOR YOU',.128,ink,true);
+      flower(.5,.353,.261,'#ff6944',14,.37);circle('Flower center',.5,.353,.105,'#fcf052');
+      title('Thank you',.524,.158,'#802843',{...face,...mid});note('WITH LOVE   +   APPRECIATION',.837,ink,true);break;
+    case 30:
+      base('#141322');note('INDEPENDENT CREATIVE',.055,'#abb3ff');rule(.104,paper);
+      title('Selected\nworks',.17,.175,paper,{...face,lineHeight:.94});
+      for(let i=0;i<9;i++)box('Sample '+(i+1),.07+i*.095,.583,.072,.206,grad('#d0f6ff','#534ae8'));
+      rule(.862,paper);note('PORTFOLIO    /    DESIGN  +  ART',.91,paper);break;
+    case 31:
+      base('#f0eade');note('STOCKHOLM   /   CAFÉ',.042,ink);title('Menu',.092,.169,'#823f27',face);
+      for(const [i,label] of ['Flat white','Cardamom bun','Filter coffee','Almond cake'].entries()){
+        rule(.34+i*.119,ink);text('Item '+(i+1),label,.065,.362+i*.119,.688,.047,ink,face);
+        text('Price '+(i+1),['4.50','3.00','3.50','5.50'][i],.744,.371+i*.119,.187,.037,ink,{textAlign:'right'});
+      }
+      note('OPEN DAILY   /   8 AM TO 4 PM',.914,ink);break;
+    case 32:
+      base(grad('#f3afe8','#acbcfd'));note('WEEKEND FESTIVAL',.057,ink,true);
+      title('Full\nBloom',.112,.171,'#4920ae',{...face,...mid,lineHeight:.98});
+      for(let i=0;i<3;i++){
+        flower(.244+.255*i,.679-i%2*.074,.31,['#ff6c48','#e2ff59','#ffecf5'][i],12,.26);
+        circle('Pollen',.244+.255*i,.679-i%2*.074,.08,'#3c1e7f');
+      }
+      note('GARDEN STAGE    /    14 JUNE',.9,ink,true);break;
+    case 33:
+      base('#2f2341');box('Panel',.06,.052,.88,.882,'#f8b8c9',.035);
+      note('NORTH STREET   /   BOOKS',.116,ink,true);
+      title('Book\nclub',.206,.195,'#42215f',{...face,...mid,lineHeight:.89});
+      for(let i=0;i<3;i++)box('Book '+(i+1),.265+(i%2)*.08,.65+i*.055,.452,.046,['#4b275d','#ec6145','#f8ee9b'][i],.009);
+      note('EVERY FIRST THURSDAY',.846,ink,true);break;
+    case 34:
+      base('#f7fd72');note('CREATIVE CAREERS',.058,ink);title('WE ARE\nHIRING',.122,.215,ink,{...face,lineHeight:.94});
+      box('Badge',.065,.637,.706,.111,ink,.055);text('Position','PRODUCT DESIGNER',.11,.675,.65,.036,paper,{charSpacing:45});
+      rule(.843,ink);note('REMOTE   /   FULL TIME   /   APPLY',.894,ink);break;
+    case 35:
+      base('#0b1e45');circle('Sky',.5,.498,.813,grad('#446aff','#a287ff'));
+      flower(.5,.372,.218,cream,4,.102);
+      title('Dream on',.522,.139,paper,{...face,...mid});
+      note('ONE SMALL STEP AT A TIME',.904,paper,true);break;
     default:throw Error('Choose a template from the library.');
   }
   return items;

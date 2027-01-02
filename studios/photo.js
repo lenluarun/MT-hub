@@ -1,3 +1,4 @@
+import {stickers} from './stickers.js';
 import {liveControls,openLive} from './live.js';
 import {fonts,loadFace,fontPanel,pageFonts} from './fonts.js';
 import {createBook,validatePage} from './book.js';
@@ -80,12 +81,31 @@ export async function mount(host,embedded=null){
       notice.textContent=family+' applied.';
     }else addType('Your headline',.085,{fontFamily:family,fontWeight:'normal'});
   });
+  stickers(host,(obj,name)=>{
+    toggleDraw(false);
+    obj.scaleToWidth(extents()*.3);c.centerObject(obj);add(obj,name);record();
+    notice.textContent=name+' added.';
+  });
   elementLibrary(host,(name,create)=>{
     toggleDraw(false);
     const shape=create(extents()*.3,q('#elementColor').value);
     c.centerObject(shape);add(shape,name);record();notice.textContent=name+' added. Select Edit to customize it.';
   });
-  function record(){if(busy||disposed)return;book.capture();sync(active())}
+  let typing;
+  function captureText(){
+    clearTimeout(typing);typing=null;
+    if(!busy&&!disposed)book.capture();
+  }
+  // Preserve focus, the insertion point and IME input while a text field is in use.
+  function typingChanged(){
+    clearTimeout(typing);
+    typing=setTimeout(captureText,350);
+  }
+  function flushTyping(){if(typing)captureText()}
+  function onVisibility(){if(document.hidden)flushTyping()}
+  document.addEventListener('visibilitychange',onVisibility,true);
+  window.addEventListener('pagehide',flushTyping,true);
+  function record(){if(busy||disposed)return;captureText();sync(active())}
   function fit(){
     const outer=q('.designstage');if(!outer||disposed)return;
     const available=Math.max(70,outer.clientWidth-24),high=Math.max(100,outer.clientHeight-24);
@@ -157,6 +177,9 @@ export async function mount(host,embedded=null){
         input.oninput=()=>{out.value=input.value};
       }
       input.value=value;
+      if(type==='textarea')input.oninput=()=>{
+        apply(input.value);obj.setCoords();c.requestRenderAll();typingChanged();
+      };
       if(title==='Font')for(const opt of input.options)opt.style.fontFamily='"'+opt.value+'"';
       input.onchange=async()=>{if(title==='Font'){await loadFace(input.value);if(active()!==obj)return}apply(type==='number'||type==='range'?Number(input.value):input.value);obj.setCoords();c.requestRenderAll();record()};label.append(input);props.append(label);
     }
@@ -335,6 +358,7 @@ export async function mount(host,embedded=null){
   q('#brushColor').oninput=e=>c.freeDrawingBrush.color=e.target.value;q('#brushWidth').onchange=e=>c.freeDrawingBrush.width=Math.max(1,+e.target.value);
   q('#bg').oninput=e=>{c.backgroundColor=e.target.value;q('#transparent').checked=false;c.requestRenderAll()};q('#bg').onchange=record;
   q('#transparent').onchange=e=>{c.backgroundColor=e.target.checked?'':q('#bg').value;c.requestRenderAll();record()};
+  q('#designName').oninput=typingChanged;
   q('#designName').onchange=record;
   async function addImages(files,openDesign=false){
     try{
@@ -431,6 +455,7 @@ export async function mount(host,embedded=null){
     if(!target.studioId)target.studioId=crypto.randomUUID();
     target.set({cornerColor:'#ffffff',cornerStrokeColor:'#6549db',borderColor:'#6549db',cornerStyle:'circle',transparentCorners:false,cornerSize:10,touchCornerSize:30});
   });
+  c.on('text:changed',typingChanged);
   c.on('object:modified',record);c.on('text:editing:exited',record);c.on('path:created',({path})=>{path.layerName='Brush stroke';record()});
   for(const event of ['selection:created','selection:updated','selection:cleared'])c.on(event,()=>{if(!disposed&&!busy)sync()});
   const observer=new ResizeObserver(fit);observer.observe(q('.designstage'));size(1080,1350);
@@ -468,5 +493,8 @@ export async function mount(host,embedded=null){
   }catch(err){notice.textContent=err.message;q('#designName').value='Untitled design';record()}
   host.inert=false;
   if(!embedded)closeLive=liveControls(host,c,book,session);
-  return ()=>{disposed=true;closeLive?.();book.dispose();show.dispose();window.removeEventListener('paste',paste);closeCleanup?.();window.removeEventListener('keydown',keys);observer.disconnect();c.dispose()};
+  return ()=>{
+    flushTyping();document.removeEventListener('visibilitychange',onVisibility,true);window.removeEventListener('pagehide',flushTyping,true);
+    disposed=true;closeLive?.();book.dispose();show.dispose();window.removeEventListener('paste',paste);closeCleanup?.();window.removeEventListener('keydown',keys);observer.disconnect();c.dispose();
+  };
 }

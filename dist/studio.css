@@ -344,3 +344,9 @@
   .photo .live-dialog .room-end{margin-left:0}
   #work .photo .live-dialog h2{font-size:21px}
 }
+.photo .sticker-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}
+.photo .sticker-grid button{display:grid;place-items:center;aspect-ratio:1;min-width:0;padding:5px;border-radius:13px;background:#f2f3f9;border-color:transparent}
+.photo .sticker-grid button:hover{background:var(--soft);border-color:#a697f9}
+.photo .sticker-grid img{width:100%;filter:drop-shadow(0 2px 2px #2b234327);transition:transform .15s ease}
+.photo .sticker-grid button:hover img{transform:scale(1.07) rotate(-4deg)}
+@media(max-width:720px){.photo .sticker-grid{grid-template-columns:repeat(4,minmax(0,1fr))}}

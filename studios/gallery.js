@@ -18,16 +18,19 @@ export function filters(parent,groups,onSelect){
 export function gallery(host){
   const panel=host.querySelector('[data-section=Templates]'),grid=panel.querySelector('.card-grid');
   const query=panel.querySelector('input'),empty=panel.querySelector('.empty-library');
+  const recent=Array.from(grid.children).slice(20);
+  grid.children[1].after(...recent.slice(0,4));
+  for(const card of recent)card.classList.add('fresh-card');
   let group='All';
   function update(){
     const match=query.value.trim().toLowerCase();
     for(const card of grid.children){
       const [name,category]=collection[Number(card.dataset.template)];
-      card.hidden=(group!=='All'&&group!==category)||!(name+' '+category).toLowerCase().includes(match);
+      card.hidden=(group==='New'?!card.classList.contains('fresh-card'):group!=='All'&&group!==category)||!(name+' '+category).toLowerCase().includes(match);
     }
     empty.hidden=!!grid.querySelector('button:not([hidden])');
   }
-  filters(panel.querySelector('.categories'),collection.map(item=>item[1]),name=>{group=name;update()});
+  filters(panel.querySelector('.categories'),['New',...collection.map(item=>item[1])],name=>{group=name;update()});
   query.oninput=update;
   let closed=false;
   async function paint(button){
